@@ -1,0 +1,3587 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cutting Edges — 2027 Staff Coverage &amp; Roster (PER &amp; PHE)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM Production UMD -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone for In-Browser JSX Compilation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      background-color: #071231;
+      color: #FFFFFF;
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #071231;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1B2B54;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #FF5B1F;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // ========================================================================
+    // 0. ACCESS GATE, DEFAULT TEAMS WEBHOOK & STORAGE KEYS
+    // ========================================================================
+    const ACCESS_CODE_B64 = 'NjA2MTA2';
+    const AUTH_SESSION_KEY = 'ce_roster_2027_unlocked_v1';
+    const DEFAULT_TEAMS_WEBHOOK_URL =
+      'https://default42fee320110d4b64829e2bc1825fff.e4.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/a163f49571954551a79fd51b38cc7a78/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=VPOwkcrh9hqIeaLHLj3RM-EoY25xvzQYYGzl8jDUVCM';
+
+    async function verifyRosterPassword(input) {
+      const normalized = String(input || '').trim();
+      const expected = atob(ACCESS_CODE_B64);
+      if (window.crypto && window.crypto.subtle) {
+        const enc = new TextEncoder();
+        const [a, b] = await Promise.all([
+          window.crypto.subtle.digest('SHA-256', enc.encode(normalized)),
+          window.crypto.subtle.digest('SHA-256', enc.encode(expected)),
+        ]);
+        const ha = new Uint8Array(a);
+        const hb = new Uint8Array(b);
+        if (ha.length !== hb.length) return false;
+        let diff = 0;
+        for (let i = 0; i < ha.length; i++) diff |= ha[i] ^ hb[i];
+        return diff === 0;
+      }
+      return normalized === expected;
+    }
+
+    const STORAGE_KEYS = {
+      STAFF: 'ce_roster_2027_staff_v3',
+      OVERRIDES: 'ce_roster_2027_overrides_v3',
+      RULES: 'ce_roster_2027_rules_v3',
+      SNAPSHOTS: 'ce_roster_2027_snapshots_v3',
+      AUDIT: 'ce_roster_2027_audit_v3',
+      NOTIFS: 'ce_roster_2027_notifs_v3',
+      WEBHOOK: 'ce_roster_2027_teams_webhook_v3',
+    };
+
+    // ========================================================================
+    // 1. INLINE SVG ICON COMPONENTS
+    // ========================================================================
+    const Icon = ({ name, className = 'w-4 h-4' }) => {
+      const icons = {
+        calendar: (
+          <>
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </>
+        ),
+        users: (
+          <>
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </>
+        ),
+        alert: (
+          <>
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </>
+        ),
+        checkCircle: (
+          <>
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </>
+        ),
+        truck: (
+          <>
+            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+            <path d="M15 18H9" />
+            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+            <circle cx="17" cy="18" r="2" />
+            <circle cx="7" cy="18" r="2" />
+          </>
+        ),
+        building: (
+          <>
+            <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
+            <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+            <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+            <path d="M10 6h4" />
+            <path d="M10 10h4" />
+            <path d="M10 14h4" />
+            <path d="M10 18h4" />
+          </>
+        ),
+        warehouse: (
+          <>
+            <path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z" />
+            <path d="M6 18h12" />
+            <path d="M6 14h12" />
+            <rect x="6" y="10" width="12" height="12" />
+          </>
+        ),
+        bell: (
+          <>
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </>
+        ),
+        history: (
+          <>
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l4 2" />
+          </>
+        ),
+        filter: <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />,
+        plus: (
+          <>
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </>
+        ),
+        trash: (
+          <>
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <line x1="10" y1="11" x2="10" y2="17" />
+            <line x1="14" y1="11" x2="14" y2="17" />
+          </>
+        ),
+        clock: (
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </>
+        ),
+        mapPin: (
+          <>
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+          </>
+        ),
+        search: (
+          <>
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </>
+        ),
+        chevronLeft: <polyline points="15 18 9 12 15 6" />,
+        chevronRight: <polyline points="9 18 15 12 9 6" />,
+        send: (
+          <>
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+          </>
+        ),
+        shieldAlert: (
+          <>
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </>
+        ),
+        userPlus: (
+          <>
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="8.5" cy="7" r="4" />
+            <line x1="20" y1="8" x2="20" y2="14" />
+            <line x1="23" y1="11" x2="17" y2="11" />
+          </>
+        ),
+        save: (
+          <>
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+            <polyline points="17 21 17 13 7 13 7 21" />
+            <polyline points="7 3 7 8 15 8" />
+          </>
+        ),
+        xCircle: (
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <line x1="15" y1="9" x2="9" y2="15" />
+            <line x1="9" y1="9" x2="15" y2="15" />
+          </>
+        ),
+        check: <polyline points="20 6 9 17 4 12" />,
+        sliders: (
+          <>
+            <line x1="4" y1="21" x2="4" y2="14" />
+            <line x1="4" y1="10" x2="4" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12" y2="3" />
+            <line x1="20" y1="21" x2="20" y2="16" />
+            <line x1="20" y1="12" x2="20" y2="3" />
+            <line x1="1" y1="14" x2="7" y2="14" />
+            <line x1="9" y1="8" x2="15" y2="8" />
+            <line x1="17" y1="16" x2="23" y2="16" />
+          </>
+        ),
+        info: (
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </>
+        ),
+        lock: (
+          <>
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </>
+        ),
+      };
+
+      return (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          {icons[name] || null}
+        </svg>
+      );
+    };
+
+    const CuttingEdgesLogo = () => {
+      const [imgFailed, setImgFailed] = useState(false);
+
+      return (
+        <div className="flex items-center justify-center select-none bg-white px-3 py-2 rounded-xl border-2 border-[#FF5B1F] shadow-lg shadow-black/30">
+          {!imgFailed ? (
+            <div className="h-9 sm:h-10 w-20 sm:w-24 overflow-hidden flex items-start justify-center">
+              <img
+                src="CE-logo-NEW-main-colors-V-HQ.png"
+                alt="Cutting Edges CE Logo"
+                onError={() => setImgFailed(true)}
+                className="w-full max-w-none object-cover object-top scale-[1.55] origin-top"
+              />
+            </div>
+          ) : (
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 184 86"
+              className="h-9 sm:h-10 w-auto"
+              aria-label="CE Logo"
+            >
+              <polygon points="98,4 180,4 174,22 92,22" fill="#FF5B1F" />
+              <polygon points="90,34 170,34 164,52 84,52" fill="#071231" />
+              <path
+                d="M 88 4 L 44 4 C 25 4 16 13 10 30 L 2 56 C -4 74 6 82 25 82 L 154 82 L 160 64 L 30 64 C 23 64 21 61 23 54 L 30 31 C 32 24 37 22 44 22 L 82 22 Z"
+                fill="#071231"
+              />
+            </svg>
+          )}
+        </div>
+      );
+    };
+
+    // ========================================================================
+    // 2. STATIC DOMAIN DATA & CONFIGURATION (DEC 2026 – FULL YEAR 2027 — WA)
+    // ========================================================================
+
+    const INITIAL_STAFF = [
+      {
+        id: 'rob-iredell',
+        name: 'Rob Iredell',
+        role: 'Manager - Western Australia North',
+        section: 'Office',
+        location: 'Port Hedland',
+        defaultShift: '08:00 - 16:00 (Port Hedland)',
+        isManager: false,
+      },
+      {
+        id: 'steven-tull',
+        name: 'Steven Tull',
+        role: 'Manager - Western Australia South',
+        section: 'Office',
+        location: 'Perth',
+        defaultShift: '08:00 - 16:00 (Office)',
+        isManager: true,
+      },
+      {
+        id: 'christoff-vb',
+        name: 'Christoff Van Blommestein',
+        role: 'Manager - Mining Solutions',
+        section: 'Office',
+        location: 'Perth',
+        defaultShift: '08:00 - 16:00 (Office)',
+        isManager: true,
+      },
+      {
+        id: 'taylor-hicks',
+        name: 'Taylor Hicks',
+        role: 'Product Support Representative',
+        section: 'Office',
+        location: 'Perth',
+        defaultShift: '08:00 - 16:00 (Office)',
+        isManager: false,
+      },
+      {
+        id: 'christopher-fullston',
+        name: 'Christopher Fullston',
+        role: 'Product Support Representative',
+        section: 'Office',
+        location: 'Perth',
+        defaultShift: '08:00 - 16:00 (Office)',
+        isManager: false,
+      },
+      {
+        id: 'russell-mc',
+        name: 'Russell Moore-Crouch',
+        role: 'Internal Support / Warehouse Supervisor',
+        section: 'Office',
+        location: 'Perth',
+        defaultShift: '5hr (Mon & Fri 08:00-13:00 | Tue-Thu 11:00-16:00)',
+        isManager: false,
+      },
+      {
+        id: 'matthew-town',
+        name: 'Matthew Town',
+        role: 'Warehouse Operator',
+        section: 'Warehouse',
+        location: 'Perth',
+        defaultShift: '06:30 - 14:30 (Warehouse)',
+        isManager: false,
+      },
+      {
+        id: 'benjamin-smith',
+        name: 'Benjamin Smith',
+        role: 'Warehouse Operator',
+        section: 'Warehouse',
+        location: 'Perth',
+        defaultShift: '07:00 - 15:00 (Warehouse)',
+        isManager: false,
+      },
+      {
+        id: 'philip-surin',
+        name: 'Philip Surin',
+        role: 'Warehouse Operator',
+        section: 'Warehouse',
+        location: 'Perth',
+        defaultShift: '07:00 - 15:00 (Warehouse)',
+        isManager: false,
+      },
+    ];
+
+    const POSITION_OPTIONS = [
+      'Warehouse Operator',
+      'Product Support Representative',
+      'Internal Support / Warehouse Supervisor',
+      'Manager - Western Australia North',
+      'Manager - Western Australia South',
+      'Manager - Mining Solutions',
+    ];
+
+    const COVERAGE_AREA_OPTIONS = [
+      {
+        value: 'Perth::Warehouse',
+        label: 'Perth (PER) — Warehouse',
+        location: 'Perth',
+        section: 'Warehouse',
+        recommendedShift: '07:00 - 15:00 (Warehouse)',
+      },
+      {
+        value: 'Perth::Office',
+        label: 'Perth (PER) — Office',
+        location: 'Perth',
+        section: 'Office',
+        recommendedShift: '08:00 - 16:00 (Office)',
+      },
+      {
+        value: 'Port Hedland::Office',
+        label: 'Port Hedland (PHE) — Office / Branch',
+        location: 'Port Hedland',
+        section: 'Office',
+        recommendedShift: '08:00 - 16:00 (Port Hedland)',
+      },
+    ];
+
+    const SHIFT_STATUS_OPTIONS = [
+      {
+        value: '06:30 - 14:30 (Warehouse)',
+        shortLabel: '06:30 - 14:30',
+        category: 'onsite_warehouse',
+        badgeClass:
+          'bg-amber-500/20 text-amber-200 border border-amber-500/50 hover:bg-amber-500/30',
+      },
+      {
+        value: '07:00 - 15:00 (Warehouse)',
+        shortLabel: '07:00 - 15:00',
+        category: 'onsite_warehouse',
+        badgeClass:
+          'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25',
+      },
+      {
+        value: '08:00 - 16:00 (Office)',
+        shortLabel: '08:00 - 16:00',
+        category: 'onsite_office',
+        badgeClass:
+          'bg-sky-500/15 text-sky-300 border border-sky-500/40 hover:bg-sky-500/25',
+      },
+      {
+        value: '08:00 - 16:00 (Port Hedland)',
+        shortLabel: '08:00 - 16:00 PHE',
+        category: 'onsite_phe',
+        badgeClass:
+          'bg-indigo-500/15 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500/25',
+      },
+      {
+        value: '08:00 - 13:00 (5hr)',
+        shortLabel: '08:00 - 13:00 (5hr)',
+        category: 'onsite_office_5hr',
+        badgeClass:
+          'bg-teal-500/15 text-teal-300 border border-teal-500/40 hover:bg-teal-500/25',
+      },
+      {
+        value: '11:00 - 16:00 (5hr)',
+        shortLabel: '11:00 - 16:00 (5hr)',
+        category: 'onsite_office_5hr',
+        badgeClass:
+          'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/25',
+      },
+      {
+        value: 'On Road',
+        shortLabel: 'On Road',
+        category: 'away_road',
+        badgeClass:
+          'bg-amber-500/20 text-amber-300 border border-amber-500/50 hover:bg-amber-500/30',
+      },
+      {
+        value: 'Sick',
+        shortLabel: 'Sick',
+        category: 'leave',
+        badgeClass:
+          'bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30',
+      },
+      {
+        value: 'Leave',
+        shortLabel: 'Leave',
+        category: 'leave',
+        badgeClass:
+          'bg-orange-500/20 text-orange-300 border border-orange-500/40 hover:bg-orange-500/30',
+      },
+      {
+        value: 'Working From Home',
+        shortLabel: 'Working From Home',
+        category: 'remote',
+        badgeClass:
+          'bg-violet-500/20 text-violet-300 border border-violet-500/40 hover:bg-violet-500/30',
+      },
+    ];
+
+    const AWAY_ONLY_OPTIONS = ['On Road', 'Sick', 'Leave', 'Working From Home'];
+
+    const SPLIT_ONSITE_OPTIONS = [
+      'Office (PER)',
+      'Warehouse (PER)',
+      'Port Hedland (PHE)',
+    ];
+
+    const WA_HOLIDAYS = {
+      '2026-12-25': 'Christmas Day',
+      '2026-12-26': 'Boxing Day',
+      '2026-12-28': 'Boxing Day (Additional Day)',
+      '2027-01-01': "New Year's Day",
+      '2027-01-26': 'Australia Day',
+      '2027-03-01': 'Labour Day (WA)',
+      '2027-03-26': 'Good Friday',
+      '2027-03-29': 'Easter Monday',
+      '2027-04-25': 'ANZAC Day',
+      '2027-04-26': 'ANZAC Day (Observed)',
+      '2027-06-07': 'Western Australia Day',
+      '2027-09-27': "King's Birthday (WA)",
+      '2027-12-25': 'Christmas Day',
+      '2027-12-27': 'Christmas Day (Observed)',
+      '2027-12-28': 'Boxing Day (Observed)',
+    };
+
+    const ROSTER_MONTHS = [
+      { key: '2026-12', year: 2026, month: 11, label: 'December 2026', shortLabel: "Dec '26" },
+      { key: '2027-01', year: 2027, month: 0, label: 'January 2027', shortLabel: 'Jan' },
+      { key: '2027-02', year: 2027, month: 1, label: 'February 2027', shortLabel: 'Feb' },
+      { key: '2027-03', year: 2027, month: 2, label: 'March 2027', shortLabel: 'Mar' },
+      { key: '2027-04', year: 2027, month: 3, label: 'April 2027', shortLabel: 'Apr' },
+      { key: '2027-05', year: 2027, month: 4, label: 'May 2027', shortLabel: 'May' },
+      { key: '2027-06', year: 2027, month: 5, label: 'June 2027', shortLabel: 'Jun' },
+      { key: '2027-07', year: 2027, month: 6, label: 'July 2027', shortLabel: 'Jul' },
+      { key: '2027-08', year: 2027, month: 7, label: 'August 2027', shortLabel: 'Aug' },
+      { key: '2027-09', year: 2027, month: 8, label: 'September 2027', shortLabel: 'Sep' },
+      { key: '2027-10', year: 2027, month: 9, label: 'October 2027', shortLabel: 'Oct' },
+      { key: '2027-11', year: 2027, month: 10, label: 'November 2027', shortLabel: 'Nov' },
+      { key: '2027-12', year: 2027, month: 11, label: 'December 2027', shortLabel: 'Dec' },
+    ];
+
+    const MONTH_NAMES = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+
+    const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    // ========================================================================
+    // 3. DATE & COVERAGE ENGINE HELPERS
+    // ========================================================================
+
+    function generateRosterCalendar() {
+      const days = [];
+      const start = new Date(Date.UTC(2026, 11, 1));
+      const end = new Date(Date.UTC(2027, 11, 31));
+      let curr = new Date(start);
+
+      while (curr <= end) {
+        const year = curr.getUTCFullYear();
+        const month = curr.getUTCMonth();
+        const day = curr.getUTCDate();
+        const dayOfWeek = curr.getUTCDay();
+        const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const iso = `${monthKey}-${String(day).padStart(2, '0')}`;
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const holidayName = WA_HOLIDAYS[iso] || null;
+
+        days.push({
+          iso,
+          monthKey,
+          year,
+          month,
+          day,
+          dayOfWeek,
+          dayName: DAY_SHORT[dayOfWeek],
+          isWeekend,
+          holidayName,
+          displayDate: `${DAY_SHORT[dayOfWeek]} ${String(day).padStart(2, '0')} ${MONTH_NAMES[month].slice(0, 3)} ${year}`,
+        });
+
+        curr.setUTCDate(curr.getUTCDate() + 1);
+      }
+      return days;
+    }
+
+    const ALL_ROSTER_DAYS = generateRosterCalendar();
+
+    function generateWorkWeeks(allDays) {
+      const dayMap = {};
+      for (const d of allDays) {
+        dayMap[d.iso] = d;
+      }
+
+      const weeks = [];
+      let currMonday = new Date(Date.UTC(2026, 10, 30));
+      const endLimit = new Date(Date.UTC(2027, 11, 31));
+
+      while (currMonday <= endLimit) {
+        const weekDays = [];
+        for (let offset = 0; offset < 5; offset++) {
+          const dt = new Date(currMonday);
+          dt.setUTCDate(currMonday.getUTCDate() + offset);
+          const y = dt.getUTCFullYear();
+          const m = dt.getUTCMonth();
+          const dayNum = dt.getUTCDate();
+          const mKey = `${y}-${String(m + 1).padStart(2, '0')}`;
+          const iso = `${mKey}-${String(dayNum).padStart(2, '0')}`;
+
+          if (dayMap[iso]) {
+            weekDays.push(dayMap[iso]);
+          } else {
+            const dow = dt.getUTCDay();
+            weekDays.push({
+              iso,
+              monthKey: mKey,
+              year: y,
+              month: m,
+              day: dayNum,
+              dayOfWeek: dow,
+              dayName: DAY_SHORT[dow],
+              isWeekend: false,
+              holidayName: WA_HOLIDAYS[iso] || null,
+              displayDate: `${DAY_SHORT[dow]} ${String(dayNum).padStart(2, '0')} ${MONTH_NAMES[m].slice(0, 3)} ${y}`,
+            });
+          }
+        }
+        weeks.push(weekDays);
+        currMonday.setUTCDate(currMonday.getUTCDate() + 7);
+      }
+      return weeks;
+    }
+
+    const ALL_WORK_WEEKS = generateWorkWeeks(ALL_ROSTER_DAYS);
+
+    function isOnsiteShiftString(status) {
+      if (!status) return false;
+      if (
+        status === '06:30 - 14:30 (Warehouse)' ||
+        status === '07:00 - 15:00 (Warehouse)' ||
+        status === '08:00 - 16:00 (Office)' ||
+        status === '08:00 - 16:00 (Port Hedland)' ||
+        status === '08:00 - 13:00 (5hr)' ||
+        status === '11:00 - 16:00 (5hr)'
+      ) {
+        return true;
+      }
+      const lower = status.toLowerCase();
+      if (
+        lower.startsWith('on road') ||
+        lower.startsWith('sick') ||
+        lower.startsWith('leave') ||
+        lower.startsWith('working from home') ||
+        lower.startsWith('split:') ||
+        lower === 'weekend' ||
+        lower === 'public holiday'
+      ) {
+        return false;
+      }
+      return /\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(status);
+    }
+
+    function getDefaultStaffShiftForDay(staff, dateObj) {
+      if (dateObj.isWeekend) return 'Weekend';
+      if (dateObj.holidayName) return 'Public Holiday';
+      if (staff.id === 'russell-mc') {
+        return dateObj.dayOfWeek === 1 || dateObj.dayOfWeek === 5
+          ? '08:00 - 13:00 (5hr)'
+          : '11:00 - 16:00 (5hr)';
+      }
+      if (staff.defaultShift) {
+        return staff.defaultShift;
+      }
+      if (staff.location === 'Port Hedland') {
+        return '08:00 - 16:00 (Port Hedland)';
+      }
+      return staff.section === 'Warehouse' ? '07:00 - 15:00 (Warehouse)' : '08:00 - 16:00 (Office)';
+    }
+
+    function getEffectiveEntry(staff, dateObj, overrides) {
+      const key = `${dateObj.iso}::${staff.id}`;
+      if (overrides && overrides[key]) {
+        return {
+          status: overrides[key].status,
+          note: overrides[key].note || '',
+          updatedBy: overrides[key].updatedBy || '',
+          updatedAt: overrides[key].updatedAt || '',
+          isOverride: true,
+          splitPlan: overrides[key].splitPlan || null,
+        };
+      }
+      const defaultStatus = getDefaultStaffShiftForDay(staff, dateObj);
+      return {
+        status: defaultStatus,
+        note: dateObj.holidayName ? dateObj.holidayName : '',
+        updatedBy: 'System Default',
+        updatedAt: '',
+        isOverride: false,
+        splitPlan: null,
+      };
+    }
+
+    function getStatusMeta(status, splitPlan = null) {
+      if (splitPlan && splitPlan.enabled) {
+        return {
+          shortLabel: `Split: ${splitPlan.onsiteHours}h ${splitPlan.onsiteArea.split(' ')[0]} / ${splitPlan.remainderStatus}`,
+          category: 'split_shift',
+          badgeClass:
+            'bg-gradient-to-r from-sky-500/20 to-amber-500/25 text-amber-200 border border-amber-400/50 hover:from-sky-500/30 hover:to-amber-500/35',
+        };
+      }
+      if (status === 'Weekend') {
+        return {
+          shortLabel: 'Weekend',
+          category: 'non_work',
+          badgeClass: 'bg-slate-800/70 text-slate-500 border border-slate-700/60',
+        };
+      }
+      if (status === 'Public Holiday') {
+        return {
+          shortLabel: 'Public Holiday',
+          category: 'non_work',
+          badgeClass: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30',
+        };
+      }
+      const found = SHIFT_STATUS_OPTIONS.find((opt) => opt.value === status);
+      if (found) return found;
+      if (isOnsiteShiftString(status)) {
+        return {
+          shortLabel: status,
+          category: 'onsite_custom',
+          badgeClass: 'bg-teal-500/15 text-teal-200 border border-teal-500/40 hover:bg-teal-500/25',
+        };
+      }
+      return {
+        shortLabel: status,
+        category: 'other',
+        badgeClass: 'bg-slate-700 text-slate-200 border border-slate-600',
+      };
+    }
+
+    function evaluateDayCoverage(dateObj, staffList, overrides, minRules) {
+      let warehouseCount = 0;
+      let warehousePartialList = [];
+      let officeFullCount = 0;
+      let officeFiveHrShifts = [];
+      let officePartialSplitList = [];
+      let portHedlandCount = 0;
+      let portHedlandPartialList = [];
+      const awayOrRoadList = [];
+      const leaveList = [];
+      const staffBreakdown = [];
+
+      for (const staff of staffList) {
+        const entry = getEffectiveEntry(staff, dateObj, overrides);
+        const status = entry.status;
+        const split = entry.splitPlan && entry.splitPlan.enabled ? entry.splitPlan : null;
+        const loc = staff.location || 'Perth';
+
+        staffBreakdown.push({
+          staffId: staff.id,
+          name: staff.name,
+          section: staff.section,
+          location: loc,
+          status,
+          note: entry.note,
+          splitPlan: split,
+        });
+
+        if (split) {
+          if (split.onsiteArea === 'Warehouse (PER)') {
+            warehouseCount += 1;
+            warehousePartialList.push({ name: staff.name });
+          } else if (split.onsiteArea === 'Office (PER)') {
+            officePartialSplitList.push({ name: staff.name });
+          } else if (split.onsiteArea === 'Port Hedland (PHE)') {
+            portHedlandCount += 1;
+            portHedlandPartialList.push({ name: staff.name });
+          }
+
+          const splitSummaryNote = `${split.onsiteHours}h ${split.onsiteArea.split(' ')[0]} (${split.onsiteWindow}), then ${split.remainderHours}h ${split.remainderStatus}${entry.note ? ` — ${entry.note}` : ''}`;
+          if (split.remainderStatus === 'On Road' || split.remainderStatus === 'Working From Home') {
+            awayOrRoadList.push({
+              name: staff.name,
+              section: staff.section,
+              location: loc,
+              status: `Split → ${split.remainderStatus}`,
+              note: splitSummaryNote,
+            });
+          } else if (split.remainderStatus === 'Leave' || split.remainderStatus === 'Sick') {
+            leaveList.push({
+              name: staff.name,
+              section: staff.section,
+              location: loc,
+              status: `Split → ${split.remainderStatus}`,
+              note: splitSummaryNote,
+            });
+          }
+          continue;
+        }
+
+        if (status === '06:30 - 14:30 (Warehouse)' || status === '07:00 - 15:00 (Warehouse)') {
+          warehouseCount += 1;
+        } else if (status === '08:00 - 16:00 (Office)') {
+          officeFullCount += 1;
+        } else if (status === '08:00 - 16:00 (Port Hedland)') {
+          portHedlandCount += 1;
+        } else if (status === '08:00 - 13:00 (5hr)' || status === '11:00 - 16:00 (5hr)') {
+          officeFiveHrShifts.push({ name: staff.name, shift: status });
+        } else if (isOnsiteShiftString(status)) {
+          if (loc === 'Port Hedland') {
+            portHedlandCount += 1;
+          } else if (staff.section === 'Warehouse') {
+            warehouseCount += 1;
+          } else {
+            officeFiveHrShifts.push({ name: staff.name, shift: status });
+          }
+        } else if (status === 'On Road' || status === 'Working From Home') {
+          awayOrRoadList.push({
+            name: staff.name,
+            section: staff.section,
+            location: loc,
+            status,
+            note: entry.note,
+          });
+        } else if (status === 'Leave' || status === 'Sick') {
+          leaveList.push({
+            name: staff.name,
+            section: staff.section,
+            location: loc,
+            status,
+            note: entry.note,
+          });
+        }
+      }
+
+      const officeCount = officeFullCount + officeFiveHrShifts.length + officePartialSplitList.length;
+      const officePartialOnly = officeFullCount === 0 && (officeFiveHrShifts.length > 0 || officePartialSplitList.length > 0);
+      const warehousePartialOnly = warehouseCount > 0 && warehouseCount === warehousePartialList.length;
+      const portHedlandPartialOnly = portHedlandCount > 0 && portHedlandCount === portHedlandPartialList.length;
+
+      const isWorkday = !dateObj.isWeekend && !dateObj.holidayName;
+      const warehouseBreach = isWorkday && warehouseCount < minRules.minWarehouse;
+      const officeBreach = isWorkday && officeCount < minRules.minOffice;
+      const portHedlandBreach = isWorkday && portHedlandCount < minRules.minPortHedland;
+      const hasBreach = warehouseBreach || officeBreach || portHedlandBreach;
+
+      return {
+        dateIso: dateObj.iso,
+        displayDate: dateObj.displayDate,
+        isWorkday,
+        isWeekend: dateObj.isWeekend,
+        holidayName: dateObj.holidayName,
+        warehouseCount,
+        warehousePartialOnly,
+        officeCount,
+        officeFullCount,
+        officeFiveHrShifts,
+        officePartialSplitList,
+        officePartialOnly,
+        portHedlandCount,
+        portHedlandPartialOnly,
+        warehouseBreach,
+        officeBreach,
+        portHedlandBreach,
+        hasBreach,
+        awayOrRoadList,
+        leaveList,
+        staffBreakdown,
+      };
+    }
+
+    function loadSavedJson(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    // ========================================================================
+    // 4. PASSWORD GATE COMPONENT
+    // ========================================================================
+
+    function PasswordGate({ onUnlock }) {
+      const [passwordInput, setPasswordInput] = useState('');
+      const [errorMsg, setErrorMsg] = useState('');
+      const [checking, setChecking] = useState(false);
+
+      const handleUnlockSubmit = async (e) => {
+        e.preventDefault();
+        setChecking(true);
+        setErrorMsg('');
+        const ok = await verifyRosterPassword(passwordInput);
+        setChecking(false);
+        if (ok) {
+          sessionStorage.setItem(AUTH_SESSION_KEY, '1');
+          onUnlock();
+        } else {
+          setErrorMsg('Incorrect access code. Please try again.');
+        }
+      };
+
+      return (
+        <div className="min-h-screen bg-[#071231] text-white flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#0C1B45] border-2 border-[#FF5B1F] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+            <div className="flex flex-col items-center text-center space-y-3">
+              <CuttingEdgesLogo />
+              <div>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-extrabold bg-[#FF5B1F]/20 text-[#FF5B1F] border border-[#FF5B1F]/50">
+                  PER &amp; PHE • DEC 2026 – 2027
+                </span>
+                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight text-white mt-2">
+                  2027 Staff Coverage &amp; Roster
+                </h1>
+                <p className="text-xs text-slate-300 mt-1">
+                  Enter the Cutting Edges roster passcode to access schedules and Teams alerts.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleUnlockSubmit} className="space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+                  Roster Passcode
+                </label>
+                <div className="relative">
+                  <span className="text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2">
+                    <Icon name="lock" className="w-4 h-4 text-[#FF5B1F]" />
+                  </span>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoFocus
+                    required
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder="Enter passcode..."
+                    className="w-full bg-[#071231] border border-[#1E336E] rounded-xl pl-10 pr-4 py-3 text-sm font-mono tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5B1F]"
+                  />
+                </div>
+              </div>
+
+              {errorMsg && (
+                <div className="rounded-lg bg-rose-950/70 border border-rose-500/70 px-3 py-2 text-xs text-rose-200 flex items-center gap-2">
+                  <Icon name="alert" className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={checking}
+                className="w-full py-3 rounded-xl bg-[#FF5B1F] hover:bg-[#e54d14] disabled:opacity-60 text-white font-black text-sm shadow-lg shadow-[#FF5B1F]/25 transition cursor-pointer"
+              >
+                {checking ? 'Verifying...' : 'Unlock Roster'}
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ========================================================================
+    // 5. MAIN STANDALONE APPLICATION
+    // ========================================================================
+
+    function RosterApp({ onLock }) {
+      const [staffList, setStaffList] = useState(() => loadSavedJson(STORAGE_KEYS.STAFF, INITIAL_STAFF));
+      const [overrides, setOverrides] = useState(() => loadSavedJson(STORAGE_KEYS.OVERRIDES, {}));
+      const [minRules, setMinRules] = useState(() =>
+        loadSavedJson(STORAGE_KEYS.RULES, { minWarehouse: 1, minOffice: 1, minPortHedland: 1 })
+      );
+      const [dailySnapshots, setDailySnapshots] = useState(() => loadSavedJson(STORAGE_KEYS.SNAPSHOTS, {}));
+      const [auditLogs, setAuditLogs] = useState(() => loadSavedJson(STORAGE_KEYS.AUDIT, []));
+      const [notifications, setNotifications] = useState(() => loadSavedJson(STORAGE_KEYS.NOTIFS, []));
+      const [webhookUrl, setWebhookUrl] = useState(() => {
+        const saved = localStorage.getItem(STORAGE_KEYS.WEBHOOK);
+        return saved && saved.trim() ? saved.trim() : DEFAULT_TEAMS_WEBHOOK_URL;
+      });
+      const [toastBanner, setToastBanner] = useState(null);
+
+      // Navigation & Filters
+      const [activeTab, setActiveTab] = useState('roster');
+      const [selectedMonthIdx, setSelectedMonthIdx] = useState(0);
+      const [selectedWeekIdx, setSelectedWeekIdx] = useState(0);
+      const [sectionFilter, setSectionFilter] = useState('ALL');
+      const [locationFilter, setLocationFilter] = useState('ALL');
+      const [staffFilter, setStaffFilter] = useState('ALL');
+      const [statusFilter, setStatusFilter] = useState('ALL');
+      const [onlyBreaches, setOnlyBreaches] = useState(false);
+      const [searchQuery, setSearchQuery] = useState('');
+
+      // Modals, Confirmations & Add Staff State
+      const [lodgeModalOpen, setLodgeModalOpen] = useState(false);
+      const [confirmRemoveId, setConfirmRemoveId] = useState(null);
+      const [lodgePrefill, setLodgePrefill] = useState({
+        staffId: INITIAL_STAFF[0].id,
+        startDate: '2026-12-01',
+        endDate: '2026-12-01',
+        planMode: 'full',
+        status: 'On Road',
+        onsiteArea: 'Office (PER)',
+        onsiteHours: 3,
+        onsiteStartTime: '08:00',
+        remainderStatus: 'On Road',
+        note: '',
+        submittedBy: '',
+      });
+      const [quickCellPopover, setQuickCellPopover] = useState(null);
+      const [selectedSnapshotDate, setSelectedSnapshotDate] = useState('2026-12-01');
+      const [historyStartDate, setHistoryStartDate] = useState('2026-12-01');
+      const [historyEndDate, setHistoryEndDate] = useState('2027-12-31');
+      const [historyStaffFilter, setHistoryStaffFilter] = useState('ALL');
+
+      const [newStaffForm, setNewStaffForm] = useState({
+        name: '',
+        positionPreset: 'Product Support Representative',
+        customPosition: '',
+        coverageArea: 'Perth::Office',
+        shiftPreset: '08:00 - 16:00 (Office)',
+        customShiftStart: '08:00',
+        customShiftEnd: '16:00',
+        customShiftLabel: '',
+        isManager: false,
+      });
+
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(staffList)); }, [staffList]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.OVERRIDES, JSON.stringify(overrides)); }, [overrides]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(minRules)); }, [minRules]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.SNAPSHOTS, JSON.stringify(dailySnapshots)); }, [dailySnapshots]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.AUDIT, JSON.stringify(auditLogs)); }, [auditLogs]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.NOTIFS, JSON.stringify(notifications)); }, [notifications]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.WEBHOOK, webhookUrl); }, [webhookUrl]);
+
+      const coverageByDate = useMemo(() => {
+        const map = {};
+        for (const d of ALL_ROSTER_DAYS) {
+          map[d.iso] = evaluateDayCoverage(d, staffList, overrides, minRules);
+        }
+        return map;
+      }, [staffList, overrides, minRules]);
+
+      const yearStats = useMemo(() => {
+        let totalWorkdays = 0;
+        let compliantDays = 0;
+        let breachDays = 0;
+        let onRoadPersonDays = 0;
+        let leavePersonDays = 0;
+
+        for (const d of ALL_ROSTER_DAYS) {
+          const cov = coverageByDate[d.iso];
+          if (!cov) continue;
+          if (cov.isWorkday) {
+            totalWorkdays++;
+            if (cov.hasBreach) breachDays++;
+            else compliantDays++;
+          }
+          onRoadPersonDays += cov.awayOrRoadList.length;
+          leavePersonDays += cov.leaveList.length;
+        }
+        return { totalWorkdays, compliantDays, breachDays, onRoadPersonDays, leavePersonDays };
+      }, [coverageByDate]);
+
+      const activeMonthMeta = ROSTER_MONTHS[selectedMonthIdx] || ROSTER_MONTHS[0];
+      const monthDates = useMemo(
+        () => ALL_ROSTER_DAYS.filter((d) => d.monthKey === activeMonthMeta.key),
+        [activeMonthMeta]
+      );
+
+      const currentWorkWeek = ALL_WORK_WEEKS[selectedWeekIdx] || ALL_WORK_WEEKS[0];
+
+      const visibleDates = useMemo(() => {
+        if (onlyBreaches) {
+          return monthDates.filter((d) => coverageByDate[d.iso]?.hasBreach);
+        }
+        return currentWorkWeek;
+      }, [monthDates, currentWorkWeek, onlyBreaches, coverageByDate]);
+
+      const maxWeekIdx = ALL_WORK_WEEKS.length - 1;
+
+      const filteredStaff = useMemo(() => {
+        return staffList.filter((s) => {
+          if (sectionFilter !== 'ALL' && s.section !== sectionFilter) return false;
+          if (locationFilter !== 'ALL' && (s.location || 'Perth') !== locationFilter) return false;
+          if (staffFilter !== 'ALL' && s.id !== staffFilter) return false;
+          if (
+            searchQuery.trim() &&
+            !s.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+            !s.role.toLowerCase().includes(searchQuery.toLowerCase())
+          ) {
+            return false;
+          }
+          if (statusFilter !== 'ALL') {
+            const hasStatusInWindow = visibleDates.some((d) => {
+              const entry = getEffectiveEntry(s, d, overrides);
+              return entry.status === statusFilter;
+            });
+            if (!hasStatusInWindow) return false;
+          }
+          return true;
+        });
+      }, [staffList, sectionFilter, locationFilter, staffFilter, searchQuery, statusFilter, visibleDates, overrides]);
+
+      const managers = useMemo(() => staffList.filter((s) => s.isManager), [staffList]);
+      const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+
+      const triggerToast = (title, message, severity = 'info') => {
+        setToastBanner({ title, message, severity, id: Date.now() });
+        setTimeout(() => {
+          setToastBanner((prev) => (prev && Date.now() - prev.id >= 5500 ? null : prev));
+        }, 6000);
+      };
+
+      const buildSplitPlanFromPrefill = (prefill) => {
+        const selectedMember = staffList.find((s) => s.id === prefill.staffId);
+        const standardDayHours = selectedMember?.id === 'russell-mc' ? 5 : 8;
+        const onsiteHrs = Math.min(Math.max(0.5, Number(prefill.onsiteHours) || 3), standardDayHours - 0.5);
+        const remainderHrs = Number((standardDayHours - onsiteHrs).toFixed(1));
+
+        const [startH, startM] = (prefill.onsiteStartTime || '08:00').split(':').map((n) => parseInt(n, 10) || 0);
+        const totalStartMins = startH * 60 + startM;
+        const totalEndMins = totalStartMins + Math.round(onsiteHrs * 60);
+        const endH = Math.floor(totalEndMins / 60) % 24;
+        const endM = totalEndMins % 60;
+        const onsiteWindow = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')} - ${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+
+        return {
+          enabled: true,
+          onsiteArea: prefill.onsiteArea,
+          onsiteHours: onsiteHrs,
+          onsiteWindow,
+          remainderHours: remainderHrs,
+          remainderStatus: prefill.remainderStatus,
+          standardDayHours,
+        };
+      };
+
+      const applyRosterChange = async ({
+        staffId,
+        startDateIso,
+        endDateIso,
+        newStatus,
+        note,
+        submittedBy,
+        splitPlan = null,
+      }) => {
+        const staff = staffList.find((s) => s.id === staffId);
+        if (!staff) return;
+
+        const affectedDays = ALL_ROSTER_DAYS.filter((d) => d.iso >= startDateIso && d.iso <= endDateIso);
+        if (affectedDays.length === 0) return;
+
+        const nowIso = new Date().toISOString();
+        const actor = submittedBy?.trim() || staff.name;
+        const nextOverrides = { ...overrides };
+        const newAuditEntries = [];
+
+        const effectiveStatusLabel =
+          splitPlan && splitPlan.enabled
+            ? `Split: ${splitPlan.onsiteHours}h ${splitPlan.onsiteArea} (${splitPlan.onsiteWindow}) + ${splitPlan.remainderHours}h ${splitPlan.remainderStatus}`
+            : newStatus;
+
+        for (const d of affectedDays) {
+          const prevEntry = getEffectiveEntry(staff, d, overrides);
+          const cellKey = `${d.iso}::${staff.id}`;
+          nextOverrides[cellKey] = {
+            status: effectiveStatusLabel,
+            note: note?.trim() || '',
+            updatedBy: actor,
+            updatedAt: nowIso,
+            splitPlan: splitPlan && splitPlan.enabled ? splitPlan : null,
+          };
+
+          newAuditEntries.push({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            timestamp: nowIso,
+            dateIso: d.iso,
+            displayDate: d.displayDate,
+            staffId: staff.id,
+            staffName: staff.name,
+            section: staff.section,
+            previousStatus: prevEntry.status,
+            newStatus: effectiveStatusLabel,
+            note: note?.trim() || '',
+            submittedBy: actor,
+          });
+        }
+
+        setOverrides(nextOverrides);
+        setAuditLogs((prev) => [...newAuditEntries, ...prev]);
+
+        const nextSnapshots = { ...dailySnapshots };
+        const breachDatesTriggered = [];
+
+        for (const d of affectedDays) {
+          const updatedCov = evaluateDayCoverage(d, staffList, nextOverrides, minRules);
+          const existingVersion = nextSnapshots[d.iso]?.version || 0;
+          nextSnapshots[d.iso] = {
+            ...updatedCov,
+            archivedAt: nowIso,
+            archivedBy: `${actor} (${staff.name} → ${effectiveStatusLabel})`,
+            version: existingVersion + 1,
+          };
+          if (updatedCov.hasBreach) {
+            breachDatesTriggered.push(d.displayDate);
+          }
+        }
+        setDailySnapshots(nextSnapshots);
+
+        const dateRangeLabel =
+          startDateIso === endDateIso
+            ? affectedDays[0].displayDate
+            : `${affectedDays[0].displayDate} to ${affectedDays[affectedDays.length - 1].displayDate} (${affectedDays.length} days)`;
+
+        const isBreachAlert = breachDatesTriggered.length > 0;
+        const managerNames = managers.map((m) => m.name).join(' & ');
+
+        const alertTitle = isBreachAlert
+          ? `COVERAGE BREACH & STATUS CHANGE: ${staff.name} → ${effectiveStatusLabel}`
+          : `Roster Status Update: ${staff.name} → ${effectiveStatusLabel}`;
+
+        const alertSummary = `${staff.name} (${staff.section} • ${staff.location || 'Perth'}) updated status to "${effectiveStatusLabel}" for ${dateRangeLabel}.${
+          note?.trim() ? ` Location/Note: "${note.trim()}".` : ''
+        }${
+          isBreachAlert
+            ? ` WARNING: Minimum branch coverage breached on ${breachDatesTriggered.join(', ')}.`
+            : ' Minimum branch coverage remains compliant.'
+        }`;
+
+        const teamsAdaptiveCardPayload = {
+          type: 'message',
+          attachments: [
+            {
+              contentType: 'application/vnd.microsoft.card.adaptive',
+              contentUrl: null,
+              content: {
+                $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+                type: 'AdaptiveCard',
+                version: '1.4',
+                body: [
+                  {
+                    type: 'TextBlock',
+                    size: 'Medium',
+                    weight: 'Bolder',
+                    color: isBreachAlert ? 'Attention' : 'Accent',
+                    text: alertTitle,
+                    wrap: true,
+                  },
+                  {
+                    type: 'FactSet',
+                    facts: [
+                      { title: 'Staff Member:', value: `${staff.name} (${staff.section} • ${staff.location || 'Perth'})` },
+                      { title: 'New Status:', value: effectiveStatusLabel },
+                      { title: 'Date(s):', value: dateRangeLabel },
+                      { title: 'Location / Note:', value: note?.trim() || 'None provided' },
+                      {
+                        title: 'Branch Coverage:',
+                        value: isBreachAlert
+                          ? `UNDER MINIMUM on ${breachDatesTriggered.join(', ')}`
+                          : 'Compliant (All branch minimums met)',
+                      },
+                      { title: 'Managers Advised:', value: managerNames },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+          title: alertTitle,
+          summary: alertSummary,
+          isBreach: isBreachAlert,
+        };
+
+        const newNotification = {
+          id: `notif-${Date.now()}`,
+          timestamp: nowIso,
+          title: alertTitle,
+          summary: alertSummary,
+          staffName: staff.name,
+          staffSection: staff.section,
+          newStatus: effectiveStatusLabel,
+          note: note?.trim() || '',
+          dateRangeLabel,
+          submittedBy: actor,
+          isBreach: isBreachAlert,
+          recipientNames: managerNames,
+          read: false,
+          webhookDispatched: false,
+        };
+
+        if (webhookUrl && webhookUrl.trim().startsWith('http')) {
+          try {
+            await fetch(webhookUrl.trim(), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(teamsAdaptiveCardPayload),
+            });
+            newNotification.webhookDispatched = true;
+          } catch (e) {
+            console.warn('Teams webhook dispatch failed:', e);
+          }
+        }
+
+        setNotifications((prev) => [newNotification, ...prev]);
+
+        triggerToast(
+          isBreachAlert ? 'Manager Alert Sent — Coverage Breach Flagged' : 'Roster Updated & Managers Advised',
+          `${staff.name} marked as ${effectiveStatusLabel} (${dateRangeLabel}). ${
+            newNotification.webhookDispatched ? 'Posted to Microsoft Teams for' : 'Logged for'
+          } ${managerNames}.`,
+          isBreachAlert ? 'danger' : 'success'
+        );
+      };
+
+      const handleSendTestTeamsAlert = async () => {
+        if (!webhookUrl || !webhookUrl.trim().startsWith('http')) {
+          triggerToast(
+            'Enter Teams Webhook URL First',
+            'Paste your Microsoft Teams Workflows webhook URL before sending a test card.',
+            'danger'
+          );
+          return;
+        }
+        const testCard = {
+          type: 'message',
+          attachments: [
+            {
+              contentType: 'application/vnd.microsoft.card.adaptive',
+              contentUrl: null,
+              content: {
+                $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+                type: 'AdaptiveCard',
+                version: '1.4',
+                body: [
+                  {
+                    type: 'TextBlock',
+                    size: 'Medium',
+                    weight: 'Bolder',
+                    color: 'Good',
+                    text: 'Cutting Edges 2027 Roster — Microsoft Teams Connected',
+                    wrap: true,
+                  },
+                  {
+                    type: 'TextBlock',
+                    text: 'Test notification verified. Any Away, On Road, Split-Day, Leave, or Coverage Breach updates will post automatically here for Steven Tull & Christoff Van Blommestein.',
+                    wrap: true,
+                  },
+                ],
+              },
+            },
+          ],
+        };
+        try {
+          await fetch(webhookUrl.trim(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(testCard),
+          });
+          triggerToast(
+            'Test Teams Card Dispatched',
+            'Check your Microsoft Teams channel or group chat to confirm the Adaptive Card arrived.',
+            'success'
+          );
+        } catch (err) {
+          triggerToast(
+            'Teams Webhook Request Failed',
+            'Check the Teams Workflow URL and ensure incoming requests are enabled.',
+            'danger'
+          );
+        }
+      };
+
+      const handleManualSnapshotSave = (dateIso) => {
+        const dayObj = ALL_ROSTER_DAYS.find((d) => d.iso === dateIso);
+        if (!dayObj) return;
+        const cov = evaluateDayCoverage(dayObj, staffList, overrides, minRules);
+        const existingVersion = dailySnapshots[dateIso]?.version || 0;
+        setDailySnapshots((prev) => ({
+          ...prev,
+          [dateIso]: {
+            ...cov,
+            archivedAt: new Date().toISOString(),
+            archivedBy: 'Manual Daily Sign-Off',
+            version: existingVersion + 1,
+          },
+        }));
+        triggerToast(
+          'Daily Historical Snapshot Saved',
+          `Archived ${dayObj.displayDate} (Rev ${existingVersion + 1}) into historical log.`,
+          'success'
+        );
+      };
+
+      const handleAddStaffMember = (e) => {
+        e.preventDefault();
+        if (!newStaffForm.name.trim()) return;
+
+        const areaMeta =
+          COVERAGE_AREA_OPTIONS.find((a) => a.value === newStaffForm.coverageArea) ||
+          COVERAGE_AREA_OPTIONS[1];
+
+        const resolvedPosition =
+          newStaffForm.positionPreset === 'CUSTOM'
+            ? newStaffForm.customPosition.trim() || 'Team Member'
+            : newStaffForm.positionPreset;
+
+        const resolvedShift =
+          newStaffForm.shiftPreset === 'CUSTOM'
+            ? newStaffForm.customShiftLabel.trim() ||
+              `${newStaffForm.customShiftStart} - ${newStaffForm.customShiftEnd} (${areaMeta.location})`
+            : newStaffForm.shiftPreset;
+
+        const newMember = {
+          id: `staff-${Date.now()}`,
+          name: newStaffForm.name.trim(),
+          role: resolvedPosition,
+          section: areaMeta.section,
+          location: areaMeta.location,
+          defaultShift: resolvedShift,
+          isManager: Boolean(newStaffForm.isManager),
+        };
+
+        setStaffList((prev) => [...prev, newMember]);
+        setAuditLogs((prev) => [
+          {
+            id: `${Date.now()}-add`,
+            timestamp: new Date().toISOString(),
+            dateIso: ALL_ROSTER_DAYS[0].iso,
+            displayDate: ALL_ROSTER_DAYS[0].displayDate,
+            staffId: newMember.id,
+            staffName: newMember.name,
+            section: newMember.section,
+            previousStatus: 'Not on Roster',
+            newStatus: `${newMember.role} • ${newMember.defaultShift} (${newMember.location})`,
+            note: 'Added to roster',
+            submittedBy: 'Roster Admin',
+          },
+          ...prev,
+        ]);
+
+        setNewStaffForm({
+          name: '',
+          positionPreset: 'Product Support Representative',
+          customPosition: '',
+          coverageArea: 'Perth::Office',
+          shiftPreset: '08:00 - 16:00 (Office)',
+          customShiftStart: '08:00',
+          customShiftEnd: '16:00',
+          customShiftLabel: '',
+          isManager: false,
+        });
+
+        triggerToast(
+          'Team Member Added',
+          `${newMember.name} (${newMember.role}) assigned to ${newMember.location} ${newMember.section} on ${newMember.defaultShift}.`,
+          'success'
+        );
+      };
+
+      const handleRemoveStaffMember = (staffId) => {
+        const target = staffList.find((s) => s.id === staffId);
+        if (!target) return;
+
+        setStaffList((prev) => prev.filter((s) => s.id !== staffId));
+        if (staffFilter === staffId) setStaffFilter('ALL');
+        if (historyStaffFilter === staffId) setHistoryStaffFilter('ALL');
+        if (lodgePrefill.staffId === staffId) {
+          const remaining = staffList.filter((s) => s.id !== staffId);
+          setLodgePrefill((prev) => ({ ...prev, staffId: remaining[0]?.id || '' }));
+        }
+        setConfirmRemoveId(null);
+
+        setAuditLogs((prev) => [
+          {
+            id: `${Date.now()}-rem`,
+            timestamp: new Date().toISOString(),
+            dateIso: ALL_ROSTER_DAYS[0].iso,
+            displayDate: ALL_ROSTER_DAYS[0].displayDate,
+            staffId: target.id,
+            staffName: target.name,
+            section: target.section,
+            previousStatus: `${target.role} • ${target.defaultShift}`,
+            newStatus: 'Removed from Roster',
+            note: `Removed from ${target.location || 'Perth'} ${target.section}`,
+            submittedBy: 'Roster Admin',
+          },
+          ...prev,
+        ]);
+
+        triggerToast('Team Member Removed', `${target.name} has been removed from the roster.`, 'info');
+      };
+
+      const modalPreviewBreach = useMemo(() => {
+        const days = ALL_ROSTER_DAYS.filter(
+          (d) => d.iso >= lodgePrefill.startDate && d.iso <= (lodgePrefill.endDate || lodgePrefill.startDate)
+        );
+        const tempOverrides = { ...overrides };
+        const isSplit = lodgePrefill.planMode === 'split';
+        const computedSplit = isSplit ? buildSplitPlanFromPrefill(lodgePrefill) : null;
+
+        for (const d of days) {
+          tempOverrides[`${d.iso}::${lodgePrefill.staffId}`] = {
+            status: isSplit
+              ? `Split: ${computedSplit.onsiteHours}h ${computedSplit.onsiteArea} + ${computedSplit.remainderHours}h ${computedSplit.remainderStatus}`
+              : lodgePrefill.status,
+            note: lodgePrefill.note,
+            splitPlan: computedSplit,
+          };
+        }
+        return days
+          .map((d) => evaluateDayCoverage(d, staffList, tempOverrides, minRules))
+          .filter((c) => c.hasBreach);
+      }, [lodgePrefill, overrides, staffList, minRules]);
+
+      return (
+        <div className="min-h-screen bg-[#071231] text-white font-sans selection:bg-[#FF5B1F]/30 selection:text-white">
+          {/* Live Toast Banner */}
+          {toastBanner && (
+            <div className="fixed bottom-5 right-5 z-50 max-w-md w-full px-4">
+              <div
+                className={`rounded-xl border p-4 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all ${
+                  toastBanner.severity === 'danger'
+                    ? 'bg-rose-950/95 border-rose-500/70 text-rose-100'
+                    : 'bg-[#0C1D4A]/95 border-[#FF5B1F] text-white'
+                }`}
+              >
+                <Icon
+                  name={toastBanner.severity === 'danger' ? 'shieldAlert' : 'checkCircle'}
+                  className={`w-5 h-5 shrink-0 mt-0.5 ${
+                    toastBanner.severity === 'danger' ? 'text-rose-400' : 'text-[#FF5B1F]'
+                  }`}
+                />
+                <div className="flex-1 text-xs">
+                  <p className="font-bold text-sm">{toastBanner.title}</p>
+                  <p className="mt-1 opacity-90 leading-relaxed">{toastBanner.message}</p>
+                </div>
+                <button onClick={() => setToastBanner(null)} className="text-slate-300 hover:text-white cursor-pointer">
+                  <Icon name="xCircle" className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Top Sticky Operational Header */}
+          <header className="sticky top-0 z-30 bg-[#071231]/95 backdrop-blur border-b-2 border-[#FF5B1F] shadow-xl">
+            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <CuttingEdgesLogo />
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                      2027 Staff Coverage &amp; Roster
+                    </h1>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-extrabold bg-[#FF5B1F]/20 text-[#FF5B1F] border border-[#FF5B1F]/50">
+                      PER &amp; PHE • DEC 2026 – 2027
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    Cutting Edges Equipment Parts Pty Ltd • Min Coverage: 1 WH + 1 PER Office + 1 Port Hedland
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  onClick={() => {
+                    setLodgePrefill({
+                      staffId: staffList[0]?.id || 'rob-iredell',
+                      startDate: `${activeMonthMeta.key}-01`,
+                      endDate: `${activeMonthMeta.key}-01`,
+                      planMode: 'full',
+                      status: 'On Road',
+                      onsiteArea: 'Office (PER)',
+                      onsiteHours: 3,
+                      onsiteStartTime: '08:00',
+                      remainderStatus: 'On Road',
+                      note: '',
+                      submittedBy: '',
+                    });
+                    setLodgeModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FF5B1F] hover:bg-[#e54d14] text-white font-black text-xs sm:text-sm shadow-lg shadow-[#FF5B1F]/25 transition cursor-pointer"
+                >
+                  <Icon name="truck" className="w-4 h-4" />
+                  <span>Lodge Away / Split Day</span>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('notifications')}
+                  className="relative inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-[#0E1E4A] hover:bg-[#152B66] border border-[#243B7A] text-white font-semibold text-xs sm:text-sm transition cursor-pointer"
+                >
+                  <Icon name="bell" className="w-4 h-4 text-[#FF5B1F]" />
+                  <span>Teams Alerts</span>
+                  {unreadCount > 0 && (
+                    <span className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-[#FF5B1F] text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={onLock}
+                  title="Lock roster session"
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#0E1E4A] hover:bg-[#152B66] border border-[#243B7A] text-slate-300 hover:text-white font-semibold text-xs transition cursor-pointer"
+                >
+                  <Icon name="lock" className="w-3.5 h-3.5 text-[#FF5B1F]" />
+                  <span>Lock</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sub-Navigation Tabs */}
+            <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto border-t border-[#182B5C] bg-[#050D24]">
+              {[
+                { id: 'roster', label: 'Rolling Roster Grid', icon: 'calendar' },
+                { id: 'calendar', label: 'Month Coverage Overview', icon: 'sliders' },
+                {
+                  id: 'history',
+                  label: `Historical Daily Snapshots (${Object.keys(dailySnapshots).length})`,
+                  icon: 'history',
+                },
+                {
+                  id: 'notifications',
+                  label: `Teams Alert Log & Hosting (${notifications.length})`,
+                  icon: 'bell',
+                },
+                {
+                  id: 'staff',
+                  label: `Staff & Minimum Rules (${staffList.length})`,
+                  icon: 'users',
+                },
+              ].map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold border-b-2 whitespace-nowrap transition cursor-pointer ${
+                      isActive
+                        ? 'border-[#FF5B1F] text-[#FF5B1F] bg-[#0C1B45]'
+                        : 'border-transparent text-slate-300 hover:text-white hover:bg-[#0B173B]'
+                    }`}
+                  >
+                    <Icon name={tab.icon} className="w-4 h-4" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </header>
+
+          <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+            {/* Top 4 KPI Cards */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-[#0C1B45] border border-[#1E336E] rounded-xl p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Compliant Workdays
+                  </span>
+                  <Icon name="checkCircle" className="w-4 h-4 text-emerald-400" />
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-emerald-400 font-mono">
+                    {yearStats.compliantDays}
+                  </span>
+                  <span className="text-xs text-slate-300">/ {yearStats.totalWorkdays} workdays</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-300">
+                  Meets ≥{minRules.minWarehouse} WH + ≥{minRules.minOffice} PER + ≥{minRules.minPortHedland} PHE
+                </p>
+              </div>
+
+              <div
+                onClick={() => {
+                  setActiveTab('roster');
+                  setOnlyBreaches((prev) => !prev);
+                }}
+                className={`rounded-xl p-4 border transition cursor-pointer ${
+                  yearStats.breachDays > 0
+                    ? 'bg-rose-950/50 border-rose-500/70 hover:bg-rose-950/70'
+                    : 'bg-[#0C1B45] border-[#1E336E] hover:border-[#FF5B1F]/60'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-200">
+                    Coverage Breaches
+                  </span>
+                  <Icon
+                    name="alert"
+                    className={`w-4 h-4 ${yearStats.breachDays > 0 ? 'text-rose-400' : 'text-slate-400'}`}
+                  />
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span
+                    className={`text-2xl font-black font-mono ${
+                      yearStats.breachDays > 0 ? 'text-rose-400' : 'text-white'
+                    }`}
+                  >
+                    {yearStats.breachDays}
+                  </span>
+                  <span className="text-xs text-slate-300">days below minimum</span>
+                </div>
+                <p className="mt-1 text-[11px] text-[#FF5B1F] font-semibold">
+                  {onlyBreaches ? 'Showing breach days only (click to reset)' : 'Click to filter breach days'}
+                </p>
+              </div>
+
+              <div className="bg-[#0C1B45] border border-[#1E336E] rounded-xl p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    On Road / Away Logged
+                  </span>
+                  <Icon name="truck" className="w-4 h-4 text-[#FF5B1F]" />
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-[#FF5B1F] font-mono">
+                    {yearStats.onRoadPersonDays}
+                  </span>
+                  <span className="text-xs text-slate-300">staff-days logged</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-300">
+                  Tracked separately from physical on-site branch cover
+                </p>
+              </div>
+
+              <div
+                onClick={() => setActiveTab('history')}
+                className="bg-[#0C1B45] border border-[#1E336E] hover:border-[#FF5B1F]/60 rounded-xl p-4 cursor-pointer transition"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Saved Daily Snapshots
+                  </span>
+                  <Icon name="history" className="w-4 h-4 text-[#FF5B1F]" />
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black text-white font-mono">
+                    {Object.keys(dailySnapshots).length}
+                  </span>
+                  <span className="text-xs text-slate-300">days archived</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-300">
+                  Auto-saves on every change • View historical audit
+                </p>
+              </div>
+            </section>
+
+            {/* Month & Filter Bar */}
+            {(activeTab === 'roster' || activeTab === 'calendar') && (
+              <section className="bg-[#0C1B45] border border-[#1E336E] rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {ROSTER_MONTHS.map((mObj, idx) => {
+                      const monthBreaches = ALL_ROSTER_DAYS.filter(
+                        (d) => d.monthKey === mObj.key && coverageByDate[d.iso]?.hasBreach
+                      ).length;
+                      const active = selectedMonthIdx === idx;
+                      return (
+                        <button
+                          key={mObj.key}
+                          onClick={() => {
+                            setSelectedMonthIdx(idx);
+                            const firstWeekForMonth = ALL_WORK_WEEKS.findIndex((wk) =>
+                              wk.some((d) => d.monthKey === mObj.key)
+                            );
+                            if (firstWeekForMonth !== -1) {
+                              setSelectedWeekIdx(firstWeekForMonth);
+                            }
+                          }}
+                          className={`relative px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                            active
+                              ? 'bg-[#FF5B1F] text-white shadow'
+                              : mObj.year === 2026
+                              ? 'bg-[#071231] text-[#FF5B1F] hover:bg-[#132863] border border-[#FF5B1F]/50'
+                              : 'bg-[#071231] text-slate-200 hover:bg-[#132863] border border-[#1E336E]'
+                          }`}
+                        >
+                          <span>{mObj.shortLabel}</span>
+                          {monthBreaches > 0 && (
+                            <span className="ml-1.5 inline-flex items-center justify-center px-1.5 py-0.2 rounded-full text-[10px] font-black bg-rose-500 text-white">
+                              {monthBreaches}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeTab === 'roster' && !onlyBreaches && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          const nextIdx = Math.max(0, selectedWeekIdx - 1);
+                          setSelectedWeekIdx(nextIdx);
+                          const midDay = ALL_WORK_WEEKS[nextIdx]?.[2] || ALL_WORK_WEEKS[nextIdx]?.[0];
+                          const mIdx = ROSTER_MONTHS.findIndex((m) => m.key === midDay?.monthKey);
+                          if (mIdx !== -1) setSelectedMonthIdx(mIdx);
+                        }}
+                        disabled={selectedWeekIdx === 0}
+                        className="p-1.5 rounded-lg bg-[#071231] border border-[#1E336E] text-white disabled:opacity-40 hover:bg-[#132863] cursor-pointer"
+                        title="Previous Mon–Fri workweek"
+                      >
+                        <Icon name="chevronLeft" className="w-4 h-4" />
+                      </button>
+                      <span className="text-xs font-bold text-white px-2">
+                        Mon {String(currentWorkWeek[0].day).padStart(2, '0')}{' '}
+                        {MONTH_NAMES[currentWorkWeek[0].month].slice(0, 3)} – Fri{' '}
+                        {String(currentWorkWeek[4].day).padStart(2, '0')}{' '}
+                        {MONTH_NAMES[currentWorkWeek[4].month].slice(0, 3)} {currentWorkWeek[4].year}
+                      </span>
+                      <button
+                        onClick={() => {
+                          const nextIdx = Math.min(maxWeekIdx, selectedWeekIdx + 1);
+                          setSelectedWeekIdx(nextIdx);
+                          const midDay = ALL_WORK_WEEKS[nextIdx]?.[2] || ALL_WORK_WEEKS[nextIdx]?.[0];
+                          const mIdx = ROSTER_MONTHS.findIndex((m) => m.key === midDay?.monthKey);
+                          if (mIdx !== -1) setSelectedMonthIdx(mIdx);
+                        }}
+                        disabled={selectedWeekIdx >= maxWeekIdx}
+                        className="p-1.5 rounded-lg bg-[#071231] border border-[#1E336E] text-white disabled:opacity-40 hover:bg-[#132863] cursor-pointer"
+                        title="Next Mon–Fri workweek"
+                      >
+                        <Icon name="chevronRight" className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 pt-2 border-t border-[#1E336E]">
+                  <div className="relative">
+                    <span className="text-slate-300 absolute left-3 top-1/2 -translate-y-1/2">
+                      <Icon name="search" className="w-4 h-4" />
+                    </span>
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search staff or role..."
+                      className="w-full bg-[#071231] border border-[#1E336E] rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#FF5B1F]"
+                    />
+                  </div>
+
+                  <select
+                    value={locationFilter}
+                    onChange={(e) => setLocationFilter(e.target.value)}
+                    className="bg-[#071231] border border-[#1E336E] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FF5B1F]"
+                  >
+                    <option value="ALL">All Locations (PER &amp; PHE)</option>
+                    <option value="Perth">Perth (PER)</option>
+                    <option value="Port Hedland">Port Hedland (PHE)</option>
+                  </select>
+
+                  <select
+                    value={sectionFilter}
+                    onChange={(e) => setSectionFilter(e.target.value)}
+                    className="bg-[#071231] border border-[#1E336E] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FF5B1F]"
+                  >
+                    <option value="ALL">All Sections (Warehouse &amp; Office)</option>
+                    <option value="Warehouse">Warehouse Operations</option>
+                    <option value="Office">Office &amp; Product Support</option>
+                  </select>
+
+                  <select
+                    value={staffFilter}
+                    onChange={(e) => setStaffFilter(e.target.value)}
+                    className="bg-[#071231] border border-[#1E336E] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FF5B1F]"
+                  >
+                    <option value="ALL">All Staff Members ({staffList.length})</option>
+                    {staffList.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.location || 'Perth'})
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="bg-[#071231] border border-[#1E336E] rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-[#FF5B1F]"
+                  >
+                    <option value="ALL">All Shifts &amp; Away Statuses</option>
+                    {SHIFT_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.value}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    onClick={() => setOnlyBreaches((prev) => !prev)}
+                    className={`inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      onlyBreaches
+                        ? 'bg-[#FF5B1F] border-[#FF5B1F] text-white'
+                        : 'bg-[#071231] border-[#1E336E] text-slate-200 hover:bg-[#132863]'
+                    }`}
+                  >
+                    <Icon name="filter" className="w-3.5 h-3.5" />
+                    <span>{onlyBreaches ? 'Showing Breaches Only' : 'Filter: Under Minimum'}</span>
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* VIEW 1: ROLLING ROSTER GRID */}
+            {activeTab === 'roster' && (
+              <div className="bg-[#0C1B45] border border-[#1E336E] rounded-xl overflow-hidden shadow-xl">
+                <div className="px-4 py-3 bg-[#091538] border-b border-[#1E336E] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-slate-200">
+                    <Icon name="info" className="w-4 h-4 text-[#FF5B1F] shrink-0" />
+                    <span>
+                      Click any cell to select <strong>On Road</strong>, <strong>Sick</strong>,{' '}
+                      <strong>Leave</strong>, <strong>Working From Home</strong>, <strong>Split Day</strong>, or{' '}
+                      <strong>On Shift</strong> — updates immediately and advises managers in Teams.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] font-semibold flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 text-amber-300">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                      WH 06:30–14:30
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                      WH 07:00–15:00
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-sky-300">
+                      <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
+                      PER 08:00–16:00
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-indigo-300">
+                      <span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />
+                      PHE 08:00–16:00
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-teal-300">
+                      <span className="w-2.5 h-2.5 rounded-full bg-teal-400" />
+                      5hr / Custom Shifts
+                    </span>
+                  </div>
+                </div>
+
+                {visibleDates.length === 0 ? (
+                  <div className="p-10 text-center text-sm text-slate-400">
+                    No dates match the active filter in {activeMonthMeta.label}.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left">
+                      <thead>
+                        <tr className="bg-[#071231] border-b border-[#1E336E]">
+                          <th className="sticky left-0 z-20 bg-[#071231] px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-white min-w-[240px] border-r border-[#1E336E]">
+                            Staff Member / Section
+                          </th>
+                          {visibleDates.map((d) => {
+                            const cov = coverageByDate[d.iso];
+                            const isSaved = Boolean(dailySnapshots[d.iso]);
+                            return (
+                              <th
+                                key={d.iso}
+                                className={`px-3 py-2.5 text-center min-w-[155px] border-r border-[#1E336E]/80 ${
+                                  cov?.hasBreach
+                                    ? 'bg-rose-950/60'
+                                    : d.isWeekend
+                                    ? 'bg-[#050D24]'
+                                    : ''
+                                }`}
+                              >
+                                <div className="flex items-center justify-between text-[11px] font-bold text-slate-400">
+                                  <span>{d.dayName}</span>
+                                  <button
+                                    onClick={() => handleManualSnapshotSave(d.iso)}
+                                    title={isSaved ? 'Saved to historical log' : 'Save daily snapshot to history'}
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
+                                      isSaved ? 'bg-sky-500/20 text-sky-300' : 'bg-slate-800 text-slate-400 hover:text-white'
+                                    }`}
+                                  >
+                                    <Icon name="save" className="w-2.5 h-2.5" />
+                                    <span>{isSaved ? 'Saved' : 'Save'}</span>
+                                  </button>
+                                </div>
+                                <div className="text-sm font-black text-white mt-0.5">
+                                  {String(d.day).padStart(2, '0')} {MONTH_NAMES[d.month].slice(0, 3)}
+                                </div>
+                                {d.holidayName && (
+                                  <div className="mt-1 text-[10px] font-bold text-indigo-300 truncate">
+                                    {d.holidayName}
+                                  </div>
+                                )}
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+
+                      <tbody className="divide-y divide-[#1E336E]/70">
+                        {filteredStaff.map((staff) => (
+                          <tr key={staff.id} className="hover:bg-[#132863]/45 transition-colors">
+                            <td className="sticky left-0 z-10 bg-[#0C1B45] px-4 py-3 border-r border-[#1E336E]">
+                              <div className="flex items-center justify-between gap-2">
+                                <div>
+                                  <div className="font-bold text-sm text-white flex items-center gap-1.5">
+                                    <span>{staff.name}</span>
+                                    {staff.isManager && (
+                                      <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-[#FF5B1F]/20 text-[#FF5B1F] border border-[#FF5B1F]/50">
+                                        MGR
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-[11px] text-slate-300">{staff.role}</div>
+                                </div>
+                                <div className="flex flex-col items-end gap-1">
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      staff.section === 'Warehouse'
+                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                        : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                                    }`}
+                                  >
+                                    <Icon
+                                      name={staff.section === 'Warehouse' ? 'warehouse' : 'building'}
+                                      className="w-3 h-3"
+                                    />
+                                    {staff.section}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#071231] text-white border border-[#1E336E]">
+                                    <Icon name="mapPin" className="w-2.5 h-2.5 text-[#FF5B1F]" />
+                                    {staff.location || 'Perth'}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+
+                            {visibleDates.map((d) => {
+                              const entry = getEffectiveEntry(staff, d, overrides);
+                              const meta = getStatusMeta(entry.status, entry.splitPlan);
+                              const isSelectedPopover =
+                                quickCellPopover?.staff?.id === staff.id &&
+                                quickCellPopover?.dateObj?.iso === d.iso;
+
+                              return (
+                                <td
+                                  key={d.iso}
+                                  className={`p-2 border-r border-slate-800/70 align-top relative ${
+                                    d.isWeekend ? 'bg-slate-950/40' : ''
+                                  }`}
+                                >
+                                  <button
+                                    onClick={() =>
+                                      setQuickCellPopover({
+                                        staff,
+                                        dateObj: d,
+                                        note: entry.note || '',
+                                      })
+                                    }
+                                    className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${meta.badgeClass}`}
+                                  >
+                                    <div className="flex items-center justify-between gap-1">
+                                      <span className="truncate">{meta.shortLabel}</span>
+                                      {entry.isOverride && (
+                                        <span
+                                          className="w-1.5 h-1.5 rounded-full bg-white shrink-0"
+                                          title="Modified from default shift"
+                                        />
+                                      )}
+                                    </div>
+                                    {entry.splitPlan && entry.splitPlan.enabled && (
+                                      <div className="mt-1 text-[10px] font-semibold text-sky-200/95 truncate">
+                                        {entry.splitPlan.onsiteWindow} on-site • {entry.splitPlan.remainderHours}h{' '}
+                                        {entry.splitPlan.remainderStatus}
+                                      </div>
+                                    )}
+                                    {entry.note && (
+                                      <div className="mt-1 text-[10px] font-normal opacity-90 truncate flex items-center gap-1">
+                                        <Icon name="mapPin" className="w-2.5 h-2.5 shrink-0" />
+                                        <span className="truncate">{entry.note}</span>
+                                      </div>
+                                    )}
+                                  </button>
+
+                                  {isSelectedPopover && (
+                                    <div className="absolute left-2 top-full mt-1 z-40 w-64 bg-slate-900 border border-slate-600 rounded-xl shadow-2xl p-3 space-y-2.5">
+                                      <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                                        <div>
+                                          <p className="text-xs font-extrabold text-white">{staff.name}</p>
+                                          <p className="text-[10px] text-slate-400">{d.displayDate}</p>
+                                        </div>
+                                        <button
+                                          onClick={() => setQuickCellPopover(null)}
+                                          className="text-slate-400 hover:text-white cursor-pointer"
+                                        >
+                                          <Icon name="xCircle" className="w-4 h-4" />
+                                        </button>
+                                      </div>
+
+                                      <div>
+                                        <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                                          Location / Reason Note (Optional)
+                                        </label>
+                                        <input
+                                          type="text"
+                                          value={quickCellPopover.note}
+                                          onChange={(e) =>
+                                            setQuickCellPopover({
+                                              ...quickCellPopover,
+                                              note: e.target.value,
+                                            })
+                                          }
+                                          placeholder="e.g. Kalgoorlie site visit, WFH..."
+                                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                                        />
+                                      </div>
+
+                                      <div className="space-y-1">
+                                        <p className="text-[10px] font-bold uppercase text-slate-400">
+                                          Select Status (Auto-Updates &amp; Advises Managers)
+                                        </p>
+                                        <div className="grid grid-cols-1 gap-1 max-h-56 overflow-y-auto pr-0.5">
+                                          {[
+                                            {
+                                              label: `On Shift (${getDefaultStaffShiftForDay(staff, d)})`,
+                                              val: getDefaultStaffShiftForDay(staff, d),
+                                            },
+                                            ...(staff.section === 'Warehouse'
+                                              ? [
+                                                  { label: '06:30 - 14:30 (Warehouse)', val: '06:30 - 14:30 (Warehouse)' },
+                                                  { label: '07:00 - 15:00 (Warehouse)', val: '07:00 - 15:00 (Warehouse)' },
+                                                ]
+                                              : []),
+                                            ...(staff.section === 'Office' && staff.location !== 'Port Hedland'
+                                              ? [
+                                                  { label: '08:00 - 13:00 (5hr)', val: '08:00 - 13:00 (5hr)' },
+                                                  { label: '11:00 - 16:00 (5hr)', val: '11:00 - 16:00 (5hr)' },
+                                                ]
+                                              : []),
+                                            ...AWAY_ONLY_OPTIONS.map((opt) => ({ label: opt, val: opt })),
+                                          ]
+                                            .filter((item, idx, arr) => arr.findIndex((x) => x.val === item.val) === idx)
+                                            .map((item) => (
+                                              <button
+                                                key={item.val}
+                                                onClick={() => {
+                                                  applyRosterChange({
+                                                    staffId: staff.id,
+                                                    startDateIso: d.iso,
+                                                    endDateIso: d.iso,
+                                                    newStatus: item.val,
+                                                    note: quickCellPopover.note,
+                                                    submittedBy: staff.name,
+                                                  });
+                                                  setQuickCellPopover(null);
+                                                }}
+                                                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-200 transition flex items-center justify-between cursor-pointer"
+                                              >
+                                                <span>{item.label}</span>
+                                                {entry.status === item.val && <Icon name="check" className="w-3.5 h-3.5" />}
+                                              </button>
+                                            ))}
+
+                                          <button
+                                            onClick={() => {
+                                              setLodgePrefill({
+                                                staffId: staff.id,
+                                                startDate: d.iso,
+                                                endDate: d.iso,
+                                                planMode: 'split',
+                                                status: 'On Road',
+                                                onsiteArea:
+                                                  staff.location === 'Port Hedland'
+                                                    ? 'Port Hedland (PHE)'
+                                                    : staff.section === 'Warehouse'
+                                                    ? 'Warehouse (PER)'
+                                                    : 'Office (PER)',
+                                                onsiteHours: 3,
+                                                onsiteStartTime: '08:00',
+                                                remainderStatus: 'On Road',
+                                                note: quickCellPopover.note || '',
+                                                submittedBy: staff.name,
+                                              });
+                                              setQuickCellPopover(null);
+                                              setLodgeModalOpen(true);
+                                            }}
+                                            className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/20 hover:bg-sky-500 hover:text-slate-950 text-sky-200 border border-sky-500/40 transition flex items-center justify-between cursor-pointer mt-1"
+                                          >
+                                            <span>Split Day (Part On-Site / Part Away)...</span>
+                                            <Icon name="clock" className="w-3.5 h-3.5" />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+
+                      <tfoot>
+                        <tr className="bg-[#050D24] border-t-2 border-[#FF5B1F]">
+                          <td className="sticky left-0 z-20 bg-[#050D24] px-4 py-3.5 border-r border-[#1E336E]">
+                            <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF5B1F]">
+                              Daily Branch Coverage Check
+                            </div>
+                            <div className="text-[11px] text-slate-300 mt-0.5">
+                              Req: ≥{minRules.minWarehouse} WH + ≥{minRules.minOffice} PER + ≥{minRules.minPortHedland} PHE
+                            </div>
+                          </td>
+
+                          {visibleDates.map((d) => {
+                            const cov = coverageByDate[d.iso];
+                            if (!cov) return <td key={d.iso} />;
+
+                            if (!cov.isWorkday) {
+                              return (
+                                <td
+                                  key={d.iso}
+                                  className="px-3 py-3 text-center border-r border-slate-800/80 text-[11px] font-semibold text-slate-500"
+                                >
+                                  {cov.holidayName ? cov.holidayName : 'Weekend Off'}
+                                </td>
+                              );
+                            }
+
+                            return (
+                              <td
+                                key={d.iso}
+                                className={`px-3 py-3 border-r border-slate-800/80 align-top ${
+                                  cov.hasBreach ? 'bg-rose-950/60' : 'bg-emerald-950/20'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1 mb-1.5 flex-wrap">
+                                  {cov.hasBreach ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-500 text-white">
+                                      <Icon name="alert" className="w-3 h-3" />
+                                      UNDER MIN
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                      <Icon name="checkCircle" className="w-3 h-3" />
+                                      OK
+                                    </span>
+                                  )}
+                                  {(cov.officePartialOnly ||
+                                    cov.warehousePartialOnly ||
+                                    cov.portHedlandPartialOnly) && (
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/40">
+                                      PART-DAY COVER
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="space-y-1 text-[11px] font-mono">
+                                  <div
+                                    className={`flex justify-between ${
+                                      cov.warehouseBreach ? 'text-rose-300 font-bold' : 'text-slate-300'
+                                    }`}
+                                  >
+                                    <span>WH (PER):</span>
+                                    <span>
+                                      {cov.warehouseCount}/{minRules.minWarehouse}
+                                    </span>
+                                  </div>
+                                  <div
+                                    className={`flex justify-between ${
+                                      cov.officeBreach ? 'text-rose-300 font-bold' : 'text-slate-300'
+                                    }`}
+                                  >
+                                    <span>Office (PER):</span>
+                                    <span>
+                                      {cov.officeCount}/{minRules.minOffice}
+                                    </span>
+                                  </div>
+                                  <div
+                                    className={`flex justify-between ${
+                                      cov.portHedlandBreach ? 'text-rose-300 font-bold' : 'text-slate-300'
+                                    }`}
+                                  >
+                                    <span>Port Hedland:</span>
+                                    <span>
+                                      {cov.portHedlandCount}/{minRules.minPortHedland}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {cov.awayOrRoadList.length > 0 && (
+                                  <div className="mt-2 pt-1.5 border-t border-slate-800 space-y-1">
+                                    {cov.awayOrRoadList.map((a, i) => (
+                                      <div key={i} className="text-[10px] text-amber-300 leading-tight">
+                                        <span className="font-bold">{a.name.split(' ')[0]}:</span> {a.status}
+                                        {a.note ? ` (${a.note})` : ''}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VIEW 2: MONTH COVERAGE OVERVIEW */}
+            {activeTab === 'calendar' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-extrabold text-white">
+                    {activeMonthMeta.label} — Full Month Coverage &amp; On-Road Summary
+                  </h2>
+                  <span className="text-xs text-slate-400">
+                    Click any day card to jump straight to that week in the roster
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                  {monthDates.map((d) => {
+                    const cov = coverageByDate[d.iso];
+                    if (!cov) return null;
+                    return (
+                      <div
+                        key={d.iso}
+                        onClick={() => {
+                          const targetWeekIdx = ALL_WORK_WEEKS.findIndex((wk) =>
+                            wk.some((wd) => wd.iso === d.iso)
+                          );
+                          if (targetWeekIdx !== -1) {
+                            setSelectedWeekIdx(targetWeekIdx);
+                          }
+                          setOnlyBreaches(false);
+                          setActiveTab('roster');
+                        }}
+                        className={`rounded-xl border p-3.5 transition cursor-pointer flex flex-col justify-between ${
+                          cov.hasBreach
+                            ? 'bg-rose-950/45 border-rose-500/70 hover:bg-rose-950/70'
+                            : !cov.isWorkday
+                            ? 'bg-slate-900/50 border-slate-800 text-slate-500'
+                            : 'bg-[#1E293B] border-slate-700/80 hover:border-amber-500/60'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-extrabold text-white">
+                              {d.dayName} {String(d.day).padStart(2, '0')}
+                            </span>
+                            {cov.isWorkday ? (
+                              cov.hasBreach ? (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-rose-500 text-white">
+                                  BREACH
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
+                                  OK
+                                </span>
+                              )
+                            ) : (
+                              <span className="text-[10px] font-semibold text-slate-500">
+                                {cov.holidayName ? 'Holiday' : 'Off'}
+                              </span>
+                            )}
+                          </div>
+
+                          {cov.holidayName && (
+                            <p className="mt-1 text-[11px] font-bold text-indigo-300">{cov.holidayName}</p>
+                          )}
+
+                          {cov.isWorkday && (
+                            <div className="mt-2.5 space-y-1 text-[11px] font-mono">
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">WH (PER):</span>
+                                <span className={cov.warehouseBreach ? 'text-rose-400 font-bold' : 'text-emerald-300'}>
+                                  {cov.warehouseCount}
+                                </span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">Office (PER):</span>
+                                <span className={cov.officeBreach ? 'text-rose-400 font-bold' : 'text-sky-300'}>
+                                  {cov.officeCount}
+                                  {cov.officePartialOnly ? ' (5hr)' : ''}
+                                </span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-slate-400">Port Hedland:</span>
+                                <span className={cov.portHedlandBreach ? 'text-rose-400 font-bold' : 'text-indigo-300'}>
+                                  {cov.portHedlandCount}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {(cov.awayOrRoadList.length > 0 || cov.leaveList.length > 0) && (
+                          <div className="mt-3 pt-2 border-t border-slate-800 space-y-1">
+                            {cov.awayOrRoadList.map((item, i) => (
+                              <div key={i} className="text-[10px] text-amber-300 truncate">
+                                • {item.name.split(' ')[0]} ({item.status}
+                                {item.note ? `: ${item.note}` : ''})
+                              </div>
+                            ))}
+                            {cov.leaveList.map((item, i) => (
+                              <div key={i} className="text-[10px] text-rose-300 truncate">
+                                • {item.name.split(' ')[0]} ({item.status})
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* VIEW 3: HISTORICAL DATE RANGE AUDIT */}
+            {activeTab === 'history' && (() => {
+              const safeStart =
+                historyStartDate && historyEndDate && historyStartDate > historyEndDate
+                  ? historyEndDate
+                  : historyStartDate || '2026-12-01';
+              const safeEnd =
+                historyStartDate && historyEndDate && historyStartDate > historyEndDate
+                  ? historyStartDate
+                  : historyEndDate || '2027-12-31';
+
+              const rangeDays = ALL_ROSTER_DAYS.filter((d) => d.iso >= safeStart && d.iso <= safeEnd).map((d) => {
+                const snap = dailySnapshots[d.iso];
+                const live = coverageByDate[d.iso];
+                return {
+                  dateObj: d,
+                  record: snap || live,
+                  isSaved: Boolean(snap),
+                };
+              });
+
+              const visibleHistoryStaff =
+                historyStaffFilter === 'ALL' ? staffList : staffList.filter((s) => s.id === historyStaffFilter);
+
+              const rangeAuditLogs = auditLogs.filter((log) => {
+                const inRange = log.dateIso >= safeStart && log.dateIso <= safeEnd;
+                const matchesStaff = historyStaffFilter === 'ALL' || log.staffId === historyStaffFilter;
+                return inRange && matchesStaff;
+              });
+
+              const staffRangeTotals = visibleHistoryStaff.map((s) => {
+                let shiftsWorked = 0;
+                let splitDays = 0;
+                let onRoadDays = 0;
+                let wfhDays = 0;
+                let leaveOrSickDays = 0;
+
+                for (const item of rangeDays) {
+                  const entry = item.record?.staffBreakdown?.find((b) => b.staffId === s.id);
+                  const eff = getEffectiveEntry(s, item.dateObj, overrides);
+                  const st = entry?.status || eff.status;
+                  const sp = entry?.splitPlan || eff.splitPlan;
+
+                  if (sp && sp.enabled) {
+                    splitDays++;
+                    if (sp.remainderStatus === 'On Road') onRoadDays++;
+                    else if (sp.remainderStatus === 'Working From Home') wfhDays++;
+                    else if (sp.remainderStatus === 'Leave' || sp.remainderStatus === 'Sick') leaveOrSickDays++;
+                  } else if (isOnsiteShiftString(st)) {
+                    shiftsWorked++;
+                  } else if (st === 'On Road') {
+                    onRoadDays++;
+                  } else if (st === 'Working From Home') {
+                    wfhDays++;
+                  } else if (st === 'Leave' || st === 'Sick') {
+                    leaveOrSickDays++;
+                  }
+                }
+
+                return { staff: s, shiftsWorked, splitDays, onRoadDays, wfhDays, leaveOrSickDays };
+              });
+
+              return (
+                <div className="space-y-5">
+                  <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-4">
+                    <div>
+                      <h2 className="text-sm font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
+                        <Icon name="history" className="w-4 h-4 text-sky-400" />
+                        <span>Historical Roster &amp; Shift Audit (Dec 2026 – 2027)</span>
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Filter any date range from Dec 2026 through Dec 2027 to review shifts, away notes, coverage, and logged changes.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-800 items-end">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          From Date
+                        </label>
+                        <input
+                          type="date"
+                          min="2026-12-01"
+                          max="2027-12-31"
+                          value={historyStartDate}
+                          onChange={(e) => setHistoryStartDate(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          To Date
+                        </label>
+                        <input
+                          type="date"
+                          min="2026-12-01"
+                          max="2027-12-31"
+                          value={historyEndDate}
+                          onChange={(e) => setHistoryEndDate(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          Staff Member
+                        </label>
+                        <select
+                          value={historyStaffFilter}
+                          onChange={(e) => setHistoryStaffFilter(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                        >
+                          <option value="ALL">All Staff ({staffList.length})</option>
+                          {staffList.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="lg:col-span-2 flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHistoryStartDate(`${activeMonthMeta.key}-01`);
+                            setHistoryEndDate(`${activeMonthMeta.key}-${String(monthDates.length).padStart(2, '0')}`);
+                          }}
+                          className="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+                        >
+                          Active Month ({activeMonthMeta.shortLabel})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHistoryStartDate('2026-12-01');
+                            setHistoryEndDate('2026-12-31');
+                          }}
+                          className="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+                        >
+                          Full Dec 2026
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHistoryStartDate('2027-01-01');
+                            setHistoryEndDate('2027-12-31');
+                          }}
+                          className="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+                        >
+                          Full Year 2027
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Per-Staff Shift & Away Summary Cards */}
+                  <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-3">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                      Shift &amp; Away Totals ({safeStart} → {safeEnd} • {rangeDays.length} days)
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {staffRangeTotals.map(({ staff, shiftsWorked, splitDays, onRoadDays, wfhDays, leaveOrSickDays }) => (
+                        <div
+                          key={staff.id}
+                          className="bg-slate-900/90 border border-slate-800 rounded-lg p-3 flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="text-xs font-bold text-white">{staff.name}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {staff.role} • {staff.location || 'Perth'}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 flex-wrap justify-end text-[11px] font-mono">
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold">
+                              {shiftsWorked} Shifts
+                            </span>
+                            {splitDays > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">
+                                {splitDays} Split
+                              </span>
+                            )}
+                            {onRoadDays > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                                {onRoadDays} Road
+                              </span>
+                            )}
+                            {wfhDays > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 font-bold">
+                                {wfhDays} WFH
+                              </span>
+                            )}
+                            {leaveOrSickDays > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">
+                                {leaveOrSickDays} Off/Sick
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Day-by-Day Historical Shift & Coverage Ledger */}
+                  <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl overflow-hidden">
+                    <div className="px-4 py-3 bg-[#162033] border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-white">
+                        Day-by-Day Historical Roster Breakdown ({rangeDays.length} days)
+                      </h3>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="date"
+                          min="2026-12-01"
+                          max="2027-12-31"
+                          value={selectedSnapshotDate}
+                          onChange={(e) => setSelectedSnapshotDate(e.target.value)}
+                          className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                        />
+                        <button
+                          onClick={() => handleManualSnapshotSave(selectedSnapshotDate)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          <Icon name="save" className="w-3.5 h-3.5" />
+                          <span>Archive Day</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto max-h-[520px]">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 z-20 bg-slate-950 border-b border-slate-800">
+                          <tr>
+                            <th className="sticky left-0 z-30 bg-slate-950 px-3 py-2.5 font-extrabold text-slate-300 min-w-[155px] border-r border-slate-800">
+                              Date
+                            </th>
+                            <th className="px-3 py-2.5 font-extrabold text-slate-300 min-w-[135px] border-r border-slate-800">
+                              Coverage / Source
+                            </th>
+                            {visibleHistoryStaff.map((s) => (
+                              <th
+                                key={s.id}
+                                className="px-3 py-2.5 font-extrabold text-slate-300 min-w-[155px] border-r border-slate-800/70"
+                              >
+                                <div>{s.name}</div>
+                                <div className="text-[10px] font-normal text-slate-400">{s.location || 'Perth'}</div>
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/70">
+                          {rangeDays.map(({ dateObj, record, isSaved }) => (
+                            <tr
+                              key={dateObj.iso}
+                              className={
+                                record?.hasBreach
+                                  ? 'bg-rose-950/25'
+                                  : dateObj.isWeekend
+                                  ? 'bg-slate-950/40'
+                                  : 'hover:bg-slate-800/30'
+                              }
+                            >
+                              <td className="sticky left-0 z-10 bg-[#1E293B] px-3 py-2.5 font-bold text-white border-r border-slate-800">
+                                <div>{dateObj.displayDate}</div>
+                                {dateObj.holidayName && (
+                                  <div className="text-[10px] text-indigo-300 font-semibold">{dateObj.holidayName}</div>
+                                )}
+                              </td>
+
+                              <td className="px-3 py-2.5 border-r border-slate-800">
+                                {!record?.isWorkday ? (
+                                  <span className="text-[11px] text-slate-500 font-semibold">Non-Workday</span>
+                                ) : record.hasBreach ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-500 text-white">
+                                    UNDER MIN
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
+                                    OK (WH:{record.warehouseCount} PER:{record.officeCount} PHE:{record.portHedlandCount})
+                                  </span>
+                                )}
+                                <div className="mt-1 text-[10px] text-slate-400">
+                                  {isSaved ? `Saved Snapshot v${record.version || 1}` : 'Roster Baseline'}
+                                </div>
+                              </td>
+
+                              {visibleHistoryStaff.map((s) => {
+                                const entry = record?.staffBreakdown?.find((b) => b.staffId === s.id);
+                                const eff = getEffectiveEntry(s, dateObj, overrides);
+                                const st = entry?.status || eff.status;
+                                const sp = entry?.splitPlan || eff.splitPlan;
+                                const nt = entry?.note || '';
+                                const meta = getStatusMeta(st, sp);
+
+                                return (
+                                  <td key={s.id} className="px-2.5 py-2 border-r border-slate-800/60">
+                                    <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${meta.badgeClass}`}>
+                                      {meta.shortLabel}
+                                    </span>
+                                    {sp && sp.enabled && (
+                                      <div className="mt-1 text-[10px] text-sky-300">
+                                        {sp.onsiteWindow} on-site • {sp.remainderHours}h {sp.remainderStatus}
+                                      </div>
+                                    )}
+                                    {nt && (
+                                      <div className="mt-1 text-[10px] text-slate-300 truncate max-w-[145px]">{nt}</div>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Status Changes & Revisions Audit Log */}
+                  <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-3">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
+                      <Icon name="history" className="w-4 h-4 text-amber-400" />
+                      <span>Recorded Status Changes &amp; Revisions in Range ({rangeAuditLogs.length})</span>
+                    </h3>
+
+                    {rangeAuditLogs.length === 0 ? (
+                      <p className="text-xs text-slate-400 py-4">
+                        No manual status changes or away/on-road edits were logged between {safeStart} and {safeEnd}.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                        {rangeAuditLogs.map((log) => (
+                          <div
+                            key={log.id}
+                            className="bg-slate-900/90 border border-slate-800 rounded-lg p-3 text-xs flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <div>
+                              <div className="font-bold text-white">
+                                {log.staffName}{' '}
+                                <span className="text-slate-400 font-normal">
+                                  on {log.displayDate} ({log.dateIso})
+                                </span>
+                              </div>
+                              <div className="mt-1 flex items-center gap-2 flex-wrap">
+                                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 line-through">
+                                  {log.previousStatus}
+                                </span>
+                                <span className="text-slate-500">→</span>
+                                <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                                  {log.newStatus}
+                                </span>
+                                {log.note && <span className="text-slate-300 italic">"{log.note}"</span>}
+                              </div>
+                            </div>
+                            <div className="text-right text-[10px] text-slate-400">
+                              <div>By: {log.submittedBy}</div>
+                              <div>{new Date(log.timestamp).toLocaleString()}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* VIEW 4: TEAMS ALERT LOG & HOSTING GUIDE */}
+            {activeTab === 'notifications' && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
+                        <Icon name="bell" className="w-4 h-4 text-amber-400" />
+                        <span>Microsoft Teams Manager Alert Feed</span>
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Every away/on-road/split-day update advises {managers.map((m) => m.name).join(' & ')}.
+                      </p>
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        onClick={() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))}
+                        className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+                      >
+                        Mark All Read
+                      </button>
+                    )}
+                  </div>
+
+                  {notifications.length === 0 ? (
+                    <div className="p-8 text-center border border-dashed border-slate-700 rounded-xl text-xs text-slate-400">
+                      No manager notifications dispatched yet. Lodge an Away / On Road / Split Day update to test Teams alerts.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          className={`rounded-xl border p-4 space-y-2 ${
+                            n.isBreach ? 'bg-rose-950/35 border-rose-500/60' : 'bg-slate-900/90 border-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Icon
+                                name={n.isBreach ? 'shieldAlert' : 'send'}
+                                className={`w-4 h-4 shrink-0 ${n.isBreach ? 'text-rose-400' : 'text-amber-400'}`}
+                              />
+                              <h3 className="text-xs sm:text-sm font-extrabold text-white">{n.title}</h3>
+                            </div>
+                            <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                              {new Date(n.timestamp).toLocaleString()}
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-slate-300 leading-relaxed">{n.summary}</p>
+
+                          <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <div className="text-slate-400">
+                              Managers Advised: <strong className="text-slate-200">{n.recipientNames}</strong>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded font-bold ${
+                                n.webhookDispatched
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-slate-800 text-slate-400'
+                              }`}
+                            >
+                              {n.webhookDispatched
+                                ? 'Microsoft Teams Card Sent'
+                                : 'Logged In-App (Connect Teams Webhook →)'}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Microsoft Teams Integration */}
+                <div className="space-y-4">
+                  <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-4">
+                    <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
+                      Microsoft Teams Alert Integration
+                    </h2>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold text-slate-300">Managers Advised in Teams:</p>
+                      {managers.map((m) => (
+                        <div
+                          key={m.id}
+                          className="bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs flex items-center justify-between"
+                        >
+                          <div>
+                            <div className="font-bold text-white">{m.name}</div>
+                            <div className="text-[11px] text-slate-400">{m.role}</div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300">
+                            Teams Alert
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-300">
+                          Microsoft Teams Workflow Webhook URL
+                        </label>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                          Adaptive Card
+                        </span>
+                      </div>
+                      <input
+                        type="url"
+                        value={webhookUrl}
+                        onChange={(e) => setWebhookUrl(e.target.value)}
+                        placeholder="https://prod-xx.australiasoutheast.logic.azure.com/..."
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSendTestTeamsAlert}
+                        className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition cursor-pointer"
+                      >
+                        <Icon name="send" className="w-3.5 h-3.5" />
+                        <span>Send Test Card to Microsoft Teams</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* VIEW 5: STAFF DIRECTORY, ADD/REMOVE & MINIMUM COVERAGE RULES */}
+            {activeTab === 'staff' && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
+                        PER &amp; PHE Branch Staff, Shifts &amp; Coverage Areas
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Add or remove staff members and manage default shifts, positions, and Teams alert recipients.
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono text-slate-300 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
+                      {staffList.length} Active Staff
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                          <th className="py-2.5 px-3">Name &amp; Position</th>
+                          <th className="py-2.5 px-3">Coverage Area</th>
+                          <th className="py-2.5 px-3">Default Shift</th>
+                          <th className="py-2.5 px-3">Teams Alert</th>
+                          <th className="py-2.5 px-3 text-right">Remove</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {staffList.map((s) => (
+                          <tr key={s.id} className="hover:bg-slate-800/30">
+                            <td className="py-3 px-3">
+                              <div className="font-bold text-white">{s.name}</div>
+                              <div className="text-[11px] text-slate-400">{s.role}</div>
+                            </td>
+                            <td className="py-3 px-3">
+                              <div className="flex flex-col gap-1 items-start">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                                  <Icon name="mapPin" className="w-3 h-3 text-amber-400" />
+                                  {s.location || 'Perth'}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    s.section === 'Warehouse'
+                                      ? 'bg-emerald-500/15 text-emerald-300'
+                                      : 'bg-sky-500/15 text-sky-300'
+                                  }`}
+                                >
+                                  {s.section}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 font-mono text-slate-200">{s.defaultShift}</td>
+                            <td className="py-3 px-3">
+                              <button
+                                onClick={() => {
+                                  setStaffList((prev) =>
+                                    prev.map((item) =>
+                                      item.id === s.id ? { ...item, isManager: !item.isManager } : item
+                                    )
+                                  );
+                                }}
+                                className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                                  s.isManager
+                                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                {s.isManager ? 'Receives Alerts' : 'Standard Staff'}
+                              </button>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              {confirmRemoveId === s.id ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveStaffMember(s.id)}
+                                    className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-[10px] cursor-pointer"
+                                  >
+                                    Confirm
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmRemoveId(null)}
+                                    className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveId(s.id)}
+                                  title={`Remove ${s.name}`}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-500/30 text-[11px] font-bold transition cursor-pointer"
+                                >
+                                  <Icon name="trash" className="w-3.5 h-3.5" />
+                                  <span>Remove</span>
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="space-y-6">
+                  {/* Add Team Member Form */}
+                  <form
+                    onSubmit={handleAddStaffMember}
+                    className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-3 text-xs"
+                  >
+                    <h2 className="text-sm font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
+                      <Icon name="userPlus" className="w-4 h-4 text-[#FF5B1F]" />
+                      <span>Add Team Member</span>
+                    </h2>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Full Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Jordan Taylor"
+                        value={newStaffForm.name}
+                        onChange={(e) => setNewStaffForm({ ...newStaffForm, name: e.target.value })}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Position / Role *
+                      </label>
+                      <select
+                        value={newStaffForm.positionPreset}
+                        onChange={(e) =>
+                          setNewStaffForm({ ...newStaffForm, positionPreset: e.target.value })
+                        }
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                      >
+                        {POSITION_OPTIONS.map((pos) => (
+                          <option key={pos} value={pos}>
+                            {pos}
+                          </option>
+                        ))}
+                        <option value="CUSTOM">Custom Position...</option>
+                      </select>
+                      {newStaffForm.positionPreset === 'CUSTOM' && (
+                        <input
+                          type="text"
+                          required
+                          placeholder="Enter custom position title"
+                          value={newStaffForm.customPosition}
+                          onChange={(e) =>
+                            setNewStaffForm({ ...newStaffForm, customPosition: e.target.value })
+                          }
+                          className="mt-2 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Area of Coverage *
+                      </label>
+                      <select
+                        value={newStaffForm.coverageArea}
+                        onChange={(e) => {
+                          const areaVal = e.target.value;
+                          const areaObj = COVERAGE_AREA_OPTIONS.find((a) => a.value === areaVal);
+                          setNewStaffForm((prev) => ({
+                            ...prev,
+                            coverageArea: areaVal,
+                            shiftPreset:
+                              prev.shiftPreset === 'CUSTOM'
+                                ? 'CUSTOM'
+                                : areaObj?.recommendedShift || prev.shiftPreset,
+                          }));
+                        }}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                      >
+                        {COVERAGE_AREA_OPTIONS.map((area) => (
+                          <option key={area.value} value={area.value}>
+                            {area.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Roster Shift *
+                      </label>
+                      <select
+                        value={newStaffForm.shiftPreset}
+                        onChange={(e) =>
+                          setNewStaffForm({ ...newStaffForm, shiftPreset: e.target.value })
+                        }
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                      >
+                        <option value="06:30 - 14:30 (Warehouse)">06:30 - 14:30 (Warehouse)</option>
+                        <option value="07:00 - 15:00 (Warehouse)">07:00 - 15:00 (Warehouse)</option>
+                        <option value="08:00 - 16:00 (Office)">08:00 - 16:00 (Office)</option>
+                        <option value="08:00 - 16:00 (Port Hedland)">08:00 - 16:00 (Port Hedland)</option>
+                        <option value="08:00 - 13:00 (5hr)">08:00 - 13:00 (5hr)</option>
+                        <option value="11:00 - 16:00 (5hr)">11:00 - 16:00 (5hr)</option>
+                        <option value="CUSTOM">Custom Shift...</option>
+                      </select>
+
+                      {newStaffForm.shiftPreset === 'CUSTOM' && (
+                        <div className="mt-2 rounded-lg bg-slate-950 border border-slate-800 p-2.5 space-y-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">Start Time</label>
+                              <input
+                                type="time"
+                                value={newStaffForm.customShiftStart}
+                                onChange={(e) =>
+                                  setNewStaffForm({ ...newStaffForm, customShiftStart: e.target.value })
+                                }
+                                className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] text-slate-400 mb-0.5">End Time</label>
+                              <input
+                                type="time"
+                                value={newStaffForm.customShiftEnd}
+                                onChange={(e) =>
+                                  setNewStaffForm({ ...newStaffForm, customShiftEnd: e.target.value })
+                                }
+                                className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">
+                              Custom Shift Label (Optional)
+                            </label>
+                            <input
+                              type="text"
+                              placeholder={`e.g. ${newStaffForm.customShiftStart} - ${newStaffForm.customShiftEnd} (Office)`}
+                              value={newStaffForm.customShiftLabel}
+                              onChange={(e) =>
+                                setNewStaffForm({ ...newStaffForm, customShiftLabel: e.target.value })
+                              }
+                              className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <label className="flex items-center gap-2 pt-1 text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newStaffForm.isManager}
+                        onChange={(e) =>
+                          setNewStaffForm({ ...newStaffForm, isManager: e.target.checked })
+                        }
+                        className="rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-0"
+                      />
+                      <span>Receive Teams roster &amp; breach alerts</span>
+                    </label>
+
+                    <button
+                      type="submit"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#FF5B1F] hover:bg-[#e54d14] text-white font-extrabold text-xs cursor-pointer transition"
+                    >
+                      <Icon name="plus" className="w-4 h-4" />
+                      <span>Add to Roster</span>
+                    </button>
+                  </form>
+
+                  {/* Minimum Daily Coverage Thresholds */}
+                  <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-4">
+                    <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
+                      Minimum Daily Coverage Thresholds
+                    </h2>
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-400 mb-1">Min WH (PER)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={10}
+                          value={minRules.minWarehouse}
+                          onChange={(e) =>
+                            setMinRules({
+                              ...minRules,
+                              minWarehouse: Math.max(0, parseInt(e.target.value || '0', 10)),
+                            })
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-400 mb-1">Min Office (PER)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={10}
+                          value={minRules.minOffice}
+                          onChange={(e) =>
+                            setMinRules({
+                              ...minRules,
+                              minOffice: Math.max(0, parseInt(e.target.value || '0', 10)),
+                            })
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-400 mb-1">Min Port Hedland</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={10}
+                          value={minRules.minPortHedland}
+                          onChange={(e) =>
+                            setMinRules({
+                              ...minRules,
+                              minPortHedland: Math.max(0, parseInt(e.target.value || '0', 10)),
+                            })
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-white"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Staff marked as <strong>On Road</strong>, <strong>Working From Home</strong>, <strong>Leave</strong>, or{' '}
+                      <strong>Sick</strong> do not count toward physical on-site branch minimums.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* SELF-SERVICE MODAL: LODGE AWAY / SPLIT DAY / LEAVE */}
+          {lodgeModalOpen && (() => {
+            const previewSplit = lodgePrefill.planMode === 'split' ? buildSplitPlanFromPrefill(lodgePrefill) : null;
+            const selectedModalStaff = staffList.find((s) => s.id === lodgePrefill.staffId);
+            const maxDayHours = selectedModalStaff?.id === 'russell-mc' ? 5 : 8;
+
+            return (
+              <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+                <div className="bg-[#1E293B] border border-slate-700 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto">
+                  <div className="px-5 py-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                        <Icon name="truck" className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-extrabold text-white">
+                          Lodge Away / Split Day / Leave (Dec 2026 – 2027)
+                        </h3>
+                        <p className="text-[11px] text-slate-400">
+                          Log full-day status or split your day between branch hours &amp; away hours
+                        </p>
+                      </div>
+                    </div>
+                    <button onClick={() => setLodgeModalOpen(false)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+                      <Icon name="xCircle" className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const isSplit = lodgePrefill.planMode === 'split';
+                      const splitObj = isSplit ? buildSplitPlanFromPrefill(lodgePrefill) : null;
+
+                      applyRosterChange({
+                        staffId: lodgePrefill.staffId,
+                        startDateIso: lodgePrefill.startDate,
+                        endDateIso: lodgePrefill.endDate || lodgePrefill.startDate,
+                        newStatus: lodgePrefill.status,
+                        note: lodgePrefill.note,
+                        submittedBy: lodgePrefill.submittedBy,
+                        splitPlan: splitObj,
+                      });
+                      setLodgeModalOpen(false);
+                    }}
+                    className="p-5 space-y-4 text-xs"
+                  >
+                    <div>
+                      <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">Team Member *</label>
+                      <select
+                        value={lodgePrefill.staffId}
+                        onChange={(e) => {
+                          const nextStaff = staffList.find((s) => s.id === e.target.value);
+                          setLodgePrefill({
+                            ...lodgePrefill,
+                            staffId: e.target.value,
+                            onsiteArea:
+                              nextStaff?.location === 'Port Hedland'
+                                ? 'Port Hedland (PHE)'
+                                : nextStaff?.section === 'Warehouse'
+                                ? 'Warehouse (PER)'
+                                : 'Office (PER)',
+                            onsiteHours:
+                              nextStaff?.id === 'russell-mc'
+                                ? Math.min(lodgePrefill.onsiteHours, 4)
+                                : lodgePrefill.onsiteHours,
+                          });
+                        }}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-white font-semibold focus:outline-none focus:border-amber-500"
+                      >
+                        {staffList.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} — {s.section} ({s.location || 'Perth'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">Start Date *</label>
+                        <input
+                          type="date"
+                          required
+                          min="2026-12-01"
+                          max="2027-12-31"
+                          value={lodgePrefill.startDate}
+                          onChange={(e) =>
+                            setLodgePrefill({
+                              ...lodgePrefill,
+                              startDate: e.target.value,
+                              endDate: lodgePrefill.endDate < e.target.value ? e.target.value : lodgePrefill.endDate,
+                            })
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">End Date *</label>
+                        <input
+                          type="date"
+                          required
+                          min={lodgePrefill.startDate}
+                          max="2027-12-31"
+                          value={lodgePrefill.endDate}
+                          onChange={(e) => setLodgePrefill({ ...lodgePrefill, endDate: e.target.value })}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">Schedule Type *</label>
+                      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                        <button
+                          type="button"
+                          onClick={() => setLodgePrefill({ ...lodgePrefill, planMode: 'full' })}
+                          className={`py-2 px-3 rounded-lg font-extrabold transition cursor-pointer ${
+                            lodgePrefill.planMode === 'full'
+                              ? 'bg-amber-500 text-slate-950 shadow'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          Full Day Status
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLodgePrefill({ ...lodgePrefill, planMode: 'split' })}
+                          className={`py-2 px-3 rounded-lg font-extrabold transition cursor-pointer ${
+                            lodgePrefill.planMode === 'split'
+                              ? 'bg-sky-500 text-slate-950 shadow'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          Split Day (X Hrs On-Site + Remainder)
+                        </button>
+                      </div>
+                    </div>
+
+                    {lodgePrefill.planMode === 'full' ? (
+                      <div>
+                        <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          Away / Shift Status *
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {[
+                            ...AWAY_ONLY_OPTIONS,
+                            '06:30 - 14:30 (Warehouse)',
+                            '07:00 - 15:00 (Warehouse)',
+                            '08:00 - 16:00 (Office)',
+                            '08:00 - 16:00 (Port Hedland)',
+                            '08:00 - 13:00 (5hr)',
+                            '11:00 - 16:00 (5hr)',
+                          ].map((st) => (
+                            <button
+                              type="button"
+                              key={st}
+                              onClick={() => setLodgePrefill({ ...lodgePrefill, status: st })}
+                              className={`px-3 py-2 rounded-lg border text-left font-bold transition cursor-pointer ${
+                                lodgePrefill.status === st
+                                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+                              }`}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-slate-900/90 border border-sky-500/40 p-3.5 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-sky-300 uppercase tracking-wider text-[11px]">
+                            Part 1: Hours On-Site in Branch
+                          </span>
+                          <span className="text-[11px] text-slate-400">Standard Day: {maxDayHours} hrs</span>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-400 mb-1">Branch Area</label>
+                            <select
+                              value={lodgePrefill.onsiteArea}
+                              onChange={(e) => setLodgePrefill({ ...lodgePrefill, onsiteArea: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-xs text-white"
+                            >
+                              {SPLIT_ONSITE_OPTIONS.map((area) => (
+                                <option key={area} value={area}>
+                                  {area}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-400 mb-1">Hours On-Site</label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0.5"
+                              max={maxDayHours - 0.5}
+                              value={lodgePrefill.onsiteHours}
+                              onChange={(e) =>
+                                setLodgePrefill({
+                                  ...lodgePrefill,
+                                  onsiteHours: parseFloat(e.target.value) || 1,
+                                })
+                              }
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-bold text-white"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-400 mb-1">On-Site Start</label>
+                            <input
+                              type="time"
+                              value={lodgePrefill.onsiteStartTime}
+                              onChange={(e) => setLodgePrefill({ ...lodgePrefill, onsiteStartTime: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-xs text-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-800 space-y-2">
+                          <span className="font-extrabold text-amber-300 uppercase tracking-wider text-[11px] block">
+                            Part 2: Remainder of Day ({previewSplit?.remainderHours} hrs)
+                          </span>
+                          <div className="grid grid-cols-2 gap-2">
+                            {AWAY_ONLY_OPTIONS.map((remOpt) => (
+                              <button
+                                type="button"
+                                key={remOpt}
+                                onClick={() => setLodgePrefill({ ...lodgePrefill, remainderStatus: remOpt })}
+                                className={`px-3 py-2 rounded-lg border text-left font-bold transition cursor-pointer ${
+                                  lodgePrefill.remainderStatus === remOpt
+                                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                    : 'bg-slate-950 text-slate-300 border-slate-700 hover:bg-slate-800'
+                                }`}
+                              >
+                                {remOpt} ({previewSplit?.remainderHours}h)
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {previewSplit && (
+                          <div className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-[11px] text-slate-200 flex items-center justify-between">
+                            <span>
+                              <strong>{previewSplit.onsiteHours}h</strong> in <strong>{previewSplit.onsiteArea}</strong> (
+                              {previewSplit.onsiteWindow})
+                            </span>
+                            <span className="text-amber-300 font-bold">
+                              + {previewSplit.remainderHours}h {previewSplit.remainderStatus}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Location / Destination / Reason Note
+                      </label>
+                      <input
+                        type="text"
+                        value={lodgePrefill.note}
+                        onChange={(e) => setLodgePrefill({ ...lodgePrefill, note: e.target.value })}
+                        placeholder="e.g. Morning in Perth office, afternoon on road to Kwinana..."
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    {modalPreviewBreach.length > 0 && (
+                      <div className="rounded-xl bg-rose-950/60 border border-rose-500/70 p-3 text-rose-200 flex items-start gap-2.5">
+                        <Icon name="alert" className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-extrabold">
+                            Minimum Coverage Alert ({modalPreviewBreach.length} workday
+                            {modalPreviewBreach.length > 1 ? 's' : ''})
+                          </p>
+                          <p className="mt-0.5 text-[11px] opacity-90">
+                            This change drops on-site coverage below minimum on:{' '}
+                            <strong>{modalPreviewBreach.map((b) => b.displayDate).join(', ')}</strong>. Managers will be
+                            flagged immediately.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setLodgeModalOpen(false)}
+                        className="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow-lg cursor-pointer"
+                      >
+                        <Icon name="send" className="w-4 h-4" />
+                        <span>Submit &amp; Advise Managers</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      );
+    }
+
+    function Root() {
+      const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(AUTH_SESSION_KEY) === '1');
+
+      if (!unlocked) {
+        return <PasswordGate onUnlock={() => setUnlocked(true)} />;
+      }
+
+      return (
+        <RosterApp
+          onLock={() => {
+            sessionStorage.removeItem(AUTH_SESSION_KEY);
+            setUnlocked(false);
+          }}
+        />
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<Root />);
+  </script>
+</body>
+</html>
