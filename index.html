@@ -68,13 +68,14 @@
     }
 
     const STORAGE_KEYS = {
-      STAFF: 'ce_roster_2027_staff_v3',
-      OVERRIDES: 'ce_roster_2027_overrides_v3',
-      RULES: 'ce_roster_2027_rules_v3',
-      SNAPSHOTS: 'ce_roster_2027_snapshots_v3',
-      AUDIT: 'ce_roster_2027_audit_v3',
-      NOTIFS: 'ce_roster_2027_notifs_v3',
-      WEBHOOK: 'ce_roster_2027_teams_webhook_v3',
+      STAFF: 'ce_roster_2027_staff_v5',
+      ROLES: 'ce_roster_2027_roles_v5',
+      OVERRIDES: 'ce_roster_2027_overrides_v5',
+      RULES: 'ce_roster_2027_rules_v5',
+      SNAPSHOTS: 'ce_roster_2027_snapshots_v5',
+      AUDIT: 'ce_roster_2027_audit_v5',
+      NOTIFS: 'ce_roster_2027_notifs_v5',
+      WEBHOOK: 'ce_roster_2027_teams_webhook_v5',
     };
 
     // ========================================================================
@@ -165,6 +166,12 @@
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
             <line x1="10" y1="11" x2="10" y2="17" />
             <line x1="14" y1="11" x2="14" y2="17" />
+          </>
+        ),
+        edit: (
+          <>
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
           </>
         ),
         clock: (
@@ -304,6 +311,26 @@
     // 2. STATIC DOMAIN DATA & CONFIGURATION (DEC 2026 – FULL YEAR 2027 — WA)
     // ========================================================================
 
+    const DEFAULT_ROLE_OPTIONS = [
+      'Warehouse Operator',
+      'Product Support Representative',
+      'Internal Support / Warehouse Supervisor',
+      'Manager - Western Australia North',
+      'Manager - Western Australia South',
+      'Manager - Mining Solutions',
+    ];
+
+    const SHIFT_PRESET_CHOICES = [
+      '06:30 - 14:30 (Warehouse)',
+      '07:00 - 15:00 (Warehouse)',
+      '08:00 - 16:00 (Office)',
+      '08:00 - 16:00 (Port Hedland)',
+      '08:00 - 13:00 (5hr)',
+      '11:00 - 16:00 (5hr)',
+      'Working From Home',
+      'RDO',
+    ];
+
     const INITIAL_STAFF = [
       {
         id: 'rob-iredell',
@@ -312,6 +339,14 @@
         section: 'Office',
         location: 'Port Hedland',
         defaultShift: '08:00 - 16:00 (Port Hedland)',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '08:00 - 16:00 (Port Hedland)',
+          2: '08:00 - 16:00 (Port Hedland)',
+          3: '08:00 - 16:00 (Port Hedland)',
+          4: '08:00 - 16:00 (Port Hedland)',
+          5: '08:00 - 16:00 (Port Hedland)',
+        },
         isManager: false,
       },
       {
@@ -320,7 +355,15 @@
         role: 'Manager - Western Australia South',
         section: 'Office',
         location: 'Perth',
-        defaultShift: '08:00 - 16:00 (Office)',
+        defaultShift: '08:00 - 16:00 (Office) • Fri RDO',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '08:00 - 16:00 (Office)',
+          2: '08:00 - 16:00 (Office)',
+          3: '08:00 - 16:00 (Office)',
+          4: '08:00 - 16:00 (Office)',
+          5: 'RDO',
+        },
         isManager: true,
       },
       {
@@ -330,6 +373,14 @@
         section: 'Office',
         location: 'Perth',
         defaultShift: '08:00 - 16:00 (Office)',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '08:00 - 16:00 (Office)',
+          2: '08:00 - 16:00 (Office)',
+          3: '08:00 - 16:00 (Office)',
+          4: '08:00 - 16:00 (Office)',
+          5: '08:00 - 16:00 (Office)',
+        },
         isManager: true,
       },
       {
@@ -339,6 +390,14 @@
         section: 'Office',
         location: 'Perth',
         defaultShift: '08:00 - 16:00 (Office)',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '08:00 - 16:00 (Office)',
+          2: '08:00 - 16:00 (Office)',
+          3: '08:00 - 16:00 (Office)',
+          4: '08:00 - 16:00 (Office)',
+          5: '08:00 - 16:00 (Office)',
+        },
         isManager: false,
       },
       {
@@ -348,6 +407,14 @@
         section: 'Office',
         location: 'Perth',
         defaultShift: '08:00 - 16:00 (Office)',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '08:00 - 16:00 (Office)',
+          2: '08:00 - 16:00 (Office)',
+          3: '08:00 - 16:00 (Office)',
+          4: '08:00 - 16:00 (Office)',
+          5: '08:00 - 16:00 (Office)',
+        },
         isManager: false,
       },
       {
@@ -357,6 +424,14 @@
         section: 'Office',
         location: 'Perth',
         defaultShift: '5hr (Mon & Fri 08:00-13:00 | Tue-Thu 11:00-16:00)',
+        defaultBreakMins: 0,
+        weeklySchedule: {
+          1: '08:00 - 13:00 (5hr)',
+          2: '11:00 - 16:00 (5hr)',
+          3: '11:00 - 16:00 (5hr)',
+          4: '11:00 - 16:00 (5hr)',
+          5: '08:00 - 13:00 (5hr)',
+        },
         isManager: false,
       },
       {
@@ -366,6 +441,14 @@
         section: 'Warehouse',
         location: 'Perth',
         defaultShift: '06:30 - 14:30 (Warehouse)',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '06:30 - 14:30 (Warehouse)',
+          2: '06:30 - 14:30 (Warehouse)',
+          3: '06:30 - 14:30 (Warehouse)',
+          4: '06:30 - 14:30 (Warehouse)',
+          5: '06:30 - 14:30 (Warehouse)',
+        },
         isManager: false,
       },
       {
@@ -375,6 +458,14 @@
         section: 'Warehouse',
         location: 'Perth',
         defaultShift: '07:00 - 15:00 (Warehouse)',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '07:00 - 15:00 (Warehouse)',
+          2: '07:00 - 15:00 (Warehouse)',
+          3: '07:00 - 15:00 (Warehouse)',
+          4: '07:00 - 15:00 (Warehouse)',
+          5: '07:00 - 15:00 (Warehouse)',
+        },
         isManager: false,
       },
       {
@@ -384,17 +475,16 @@
         section: 'Warehouse',
         location: 'Perth',
         defaultShift: '07:00 - 15:00 (Warehouse)',
+        defaultBreakMins: 30,
+        weeklySchedule: {
+          1: '07:00 - 15:00 (Warehouse)',
+          2: '07:00 - 15:00 (Warehouse)',
+          3: '07:00 - 15:00 (Warehouse)',
+          4: '07:00 - 15:00 (Warehouse)',
+          5: '07:00 - 15:00 (Warehouse)',
+        },
         isManager: false,
       },
-    ];
-
-    const POSITION_OPTIONS = [
-      'Warehouse Operator',
-      'Product Support Representative',
-      'Internal Support / Warehouse Supervisor',
-      'Manager - Western Australia North',
-      'Manager - Western Australia South',
-      'Manager - Mining Solutions',
     ];
 
     const COVERAGE_AREA_OPTIONS = [
@@ -465,6 +555,13 @@
           'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/25',
       },
       {
+        value: 'RDO',
+        shortLabel: 'RDO',
+        category: 'rdo',
+        badgeClass:
+          'bg-amber-500/15 text-amber-200 border border-amber-400/50 hover:bg-amber-500/25',
+      },
+      {
         value: 'On Road',
         shortLabel: 'On Road',
         category: 'away_road',
@@ -494,7 +591,7 @@
       },
     ];
 
-    const AWAY_ONLY_OPTIONS = ['On Road', 'Sick', 'Leave', 'Working From Home'];
+    const AWAY_ONLY_OPTIONS = ['On Road', 'Sick', 'Leave', 'Working From Home', 'RDO'];
 
     const SPLIT_ONSITE_OPTIONS = [
       'Office (PER)',
@@ -544,7 +641,7 @@
     const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
     // ========================================================================
-    // 3. DATE & COVERAGE ENGINE HELPERS
+    // 3. DATE, HOURS, BREAK & COVERAGE ENGINE HELPERS
     // ========================================================================
 
     function generateRosterCalendar() {
@@ -630,6 +727,27 @@
 
     const ALL_WORK_WEEKS = generateWorkWeeks(ALL_ROSTER_DAYS);
 
+    function parseShiftGrossHours(status) {
+      if (!status) return 0;
+      const match = status.match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+      if (match) {
+        const sh = parseInt(match[1], 10);
+        const sm = parseInt(match[2], 10);
+        const eh = parseInt(match[3], 10);
+        const em = parseInt(match[4], 10);
+        let startMins = sh * 60 + sm;
+        let endMins = eh * 60 + em;
+        if (endMins <= startMins) endMins += 24 * 60;
+        return Number(((endMins - startMins) / 60).toFixed(2));
+      }
+      const explicitHrs = status.match(/(\d+(?:\.\d+)?)\s*(?:hr|hrs|hour|hours|h)\b/i);
+      if (explicitHrs) {
+        return Number(parseFloat(explicitHrs[1]).toFixed(2));
+      }
+      if (status === 'On Road' || status === 'Working From Home') return 8;
+      return 0;
+    }
+
     function isOnsiteShiftString(status) {
       if (!status) return false;
       if (
@@ -648,7 +766,9 @@
         lower.startsWith('sick') ||
         lower.startsWith('leave') ||
         lower.startsWith('working from home') ||
+        lower.includes('wfh') ||
         lower.startsWith('split:') ||
+        lower === 'rdo' ||
         lower === 'weekend' ||
         lower === 'public holiday'
       ) {
@@ -657,15 +777,34 @@
       return /\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(status);
     }
 
+    function isWorkingStatusString(status) {
+      if (!status) return false;
+      if (isOnsiteShiftString(status)) return true;
+      const lower = status.toLowerCase();
+      if (
+        lower === 'weekend' ||
+        lower === 'public holiday' ||
+        lower === 'rdo' ||
+        lower === 'leave' ||
+        lower === 'sick'
+      ) {
+        return false;
+      }
+      return lower.includes('wfh') || lower.includes('working from home') || parseShiftGrossHours(status) > 0;
+    }
+
     function getDefaultStaffShiftForDay(staff, dateObj) {
       if (dateObj.isWeekend) return 'Weekend';
       if (dateObj.holidayName) return 'Public Holiday';
+      if (staff.weeklySchedule && staff.weeklySchedule[dateObj.dayOfWeek]) {
+        return staff.weeklySchedule[dateObj.dayOfWeek];
+      }
       if (staff.id === 'russell-mc') {
         return dateObj.dayOfWeek === 1 || dateObj.dayOfWeek === 5
           ? '08:00 - 13:00 (5hr)'
           : '11:00 - 16:00 (5hr)';
       }
-      if (staff.defaultShift) {
+      if (staff.defaultShift && !staff.defaultShift.includes('•')) {
         return staff.defaultShift;
       }
       if (staff.location === 'Port Hedland') {
@@ -674,19 +813,69 @@
       return staff.section === 'Warehouse' ? '07:00 - 15:00 (Warehouse)' : '08:00 - 16:00 (Office)';
     }
 
+    function getDefaultBreakMinsForShift(staff, status) {
+      if (!status) return 0;
+      const lower = status.toLowerCase();
+      if (
+        lower === 'weekend' ||
+        lower === 'public holiday' ||
+        lower === 'rdo' ||
+        lower === 'leave' ||
+        lower === 'sick'
+      ) {
+        return 0;
+      }
+      if (lower.includes('5hr') || lower.includes('5h')) return 0;
+      if (typeof staff.defaultBreakMins === 'number') return staff.defaultBreakMins;
+      return 30;
+    }
+
+    function computeEntryHours(staff, status, splitPlan, breakMinsInput, overtimeHoursInput) {
+      const overtimeHours = Math.max(0, Number(overtimeHoursInput) || 0);
+      if (splitPlan && splitPlan.enabled) {
+        const grossHours = Number((Number(splitPlan.onsiteHours || 0) + Number(splitPlan.remainderHours || 0)).toFixed(2));
+        const breakMins = Math.max(0, Number(breakMinsInput) || 0);
+        const breakHours = Number((breakMins / 60).toFixed(2));
+        const baseNetHours = Math.max(0, Number((grossHours - breakHours).toFixed(2)));
+        const totalHours = Number((baseNetHours + overtimeHours).toFixed(2));
+        return { grossHours, breakMins, breakHours, baseNetHours, overtimeHours, totalHours };
+      }
+
+      const grossHours = parseShiftGrossHours(status);
+      const breakMins = grossHours > 0 ? Math.max(0, Number(breakMinsInput) || 0) : 0;
+      const breakHours = Number((breakMins / 60).toFixed(2));
+      const baseNetHours = Math.max(0, Number((grossHours - breakHours).toFixed(2)));
+      const totalHours = Number((baseNetHours + overtimeHours).toFixed(2));
+      return { grossHours, breakMins, breakHours, baseNetHours, overtimeHours, totalHours };
+    }
+
     function getEffectiveEntry(staff, dateObj, overrides) {
       const key = `${dateObj.iso}::${staff.id}`;
       if (overrides && overrides[key]) {
+        const ov = overrides[key];
+        const status = ov.status;
+        const splitPlan = ov.splitPlan || null;
+        const breakMins =
+          typeof ov.breakMins === 'number'
+            ? ov.breakMins
+            : getDefaultBreakMinsForShift(staff, status);
+        const overtimeHours = Math.max(0, Number(ov.overtimeHours) || 0);
+        const hours = computeEntryHours(staff, status, splitPlan, breakMins, overtimeHours);
         return {
-          status: overrides[key].status,
-          note: overrides[key].note || '',
-          updatedBy: overrides[key].updatedBy || '',
-          updatedAt: overrides[key].updatedAt || '',
+          status,
+          note: ov.note || '',
+          updatedBy: ov.updatedBy || '',
+          updatedAt: ov.updatedAt || '',
           isOverride: true,
-          splitPlan: overrides[key].splitPlan || null,
+          splitPlan,
+          breakMins,
+          overtimeHours,
+          hours,
         };
       }
       const defaultStatus = getDefaultStaffShiftForDay(staff, dateObj);
+      const breakMins = getDefaultBreakMinsForShift(staff, defaultStatus);
+      const hours = computeEntryHours(staff, defaultStatus, null, breakMins, 0);
       return {
         status: defaultStatus,
         note: dateObj.holidayName ? dateObj.holidayName : '',
@@ -694,6 +883,9 @@
         updatedAt: '',
         isOverride: false,
         splitPlan: null,
+        breakMins,
+        overtimeHours: 0,
+        hours,
       };
     }
 
@@ -722,7 +914,14 @@
       }
       const found = SHIFT_STATUS_OPTIONS.find((opt) => opt.value === status);
       if (found) return found;
-      if (isOnsiteShiftString(status)) {
+      if (status.toLowerCase().includes('wfh') || status.toLowerCase().includes('working from home')) {
+        return {
+          shortLabel: status,
+          category: 'remote',
+          badgeClass: 'bg-violet-500/15 text-violet-200 border border-violet-500/40 hover:bg-violet-500/25',
+        };
+      }
+      if (isOnsiteShiftString(status) || parseShiftGrossHours(status) > 0) {
         return {
           shortLabel: status,
           category: 'onsite_custom',
@@ -762,6 +961,9 @@
           status,
           note: entry.note,
           splitPlan: split,
+          breakMins: entry.breakMins,
+          overtimeHours: entry.overtimeHours,
+          hours: entry.hours,
         });
 
         if (split) {
@@ -784,7 +986,7 @@
               status: `Split → ${split.remainderStatus}`,
               note: splitSummaryNote,
             });
-          } else if (split.remainderStatus === 'Leave' || split.remainderStatus === 'Sick') {
+          } else if (split.remainderStatus === 'Leave' || split.remainderStatus === 'Sick' || split.remainderStatus === 'RDO') {
             leaveList.push({
               name: staff.name,
               section: staff.section,
@@ -812,7 +1014,12 @@
           } else {
             officeFiveHrShifts.push({ name: staff.name, shift: status });
           }
-        } else if (status === 'On Road' || status === 'Working From Home') {
+        } else if (
+          status === 'On Road' ||
+          status === 'Working From Home' ||
+          status.toLowerCase().includes('wfh') ||
+          status.toLowerCase().includes('working from home')
+        ) {
           awayOrRoadList.push({
             name: staff.name,
             section: staff.section,
@@ -820,7 +1027,7 @@
             status,
             note: entry.note,
           });
-        } else if (status === 'Leave' || status === 'Sick') {
+        } else if (status === 'Leave' || status === 'Sick' || status === 'RDO') {
           leaveList.push({
             name: staff.name,
             section: staff.section,
@@ -965,6 +1172,7 @@
 
     function RosterApp({ onLock }) {
       const [staffList, setStaffList] = useState(() => loadSavedJson(STORAGE_KEYS.STAFF, INITIAL_STAFF));
+      const [roleOptions, setRoleOptions] = useState(() => loadSavedJson(STORAGE_KEYS.ROLES, DEFAULT_ROLE_OPTIONS));
       const [overrides, setOverrides] = useState(() => loadSavedJson(STORAGE_KEYS.OVERRIDES, {}));
       const [minRules, setMinRules] = useState(() =>
         loadSavedJson(STORAGE_KEYS.RULES, { minWarehouse: 1, minOffice: 1, minPortHedland: 1 })
@@ -989,9 +1197,12 @@
       const [onlyBreaches, setOnlyBreaches] = useState(false);
       const [searchQuery, setSearchQuery] = useState('');
 
-      // Modals, Confirmations & Add Staff State
+      // Modals, Confirmations & Editors
       const [lodgeModalOpen, setLodgeModalOpen] = useState(false);
       const [confirmRemoveId, setConfirmRemoveId] = useState(null);
+      const [editingStaffModal, setEditingStaffModal] = useState(null);
+      const [newRoleInput, setNewRoleInput] = useState('');
+
       const [lodgePrefill, setLodgePrefill] = useState({
         staffId: INITIAL_STAFF[0].id,
         startDate: '2026-12-01',
@@ -1002,9 +1213,12 @@
         onsiteHours: 3,
         onsiteStartTime: '08:00',
         remainderStatus: 'On Road',
+        breakMins: 30,
+        overtimeHours: 0,
         note: '',
         submittedBy: '',
       });
+
       const [quickCellPopover, setQuickCellPopover] = useState(null);
       const [selectedSnapshotDate, setSelectedSnapshotDate] = useState('2026-12-01');
       const [historyStartDate, setHistoryStartDate] = useState('2026-12-01');
@@ -1013,23 +1227,43 @@
 
       const [newStaffForm, setNewStaffForm] = useState({
         name: '',
-        positionPreset: 'Product Support Representative',
+        positionPreset: DEFAULT_ROLE_OPTIONS[1],
         customPosition: '',
         coverageArea: 'Perth::Office',
         shiftPreset: '08:00 - 16:00 (Office)',
         customShiftStart: '08:00',
         customShiftEnd: '16:00',
         customShiftLabel: '',
+        defaultBreakMins: 30,
         isManager: false,
       });
 
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(staffList)); }, [staffList]);
+      useEffect(() => { localStorage.setItem(STORAGE_KEYS.ROLES, JSON.stringify(roleOptions)); }, [roleOptions]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.OVERRIDES, JSON.stringify(overrides)); }, [overrides]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(minRules)); }, [minRules]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.SNAPSHOTS, JSON.stringify(dailySnapshots)); }, [dailySnapshots]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.AUDIT, JSON.stringify(auditLogs)); }, [auditLogs]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.NOTIFS, JSON.stringify(notifications)); }, [notifications]);
       useEffect(() => { localStorage.setItem(STORAGE_KEYS.WEBHOOK, webhookUrl); }, [webhookUrl]);
+
+      const registerRoleIfNew = (roleTitle) => {
+        const clean = String(roleTitle || '').trim();
+        if (!clean) return;
+        setRoleOptions((prev) =>
+          prev.some((r) => r.toLowerCase() === clean.toLowerCase()) ? prev : [...prev, clean]
+        );
+      };
+
+      const handleCreateRole = (e) => {
+        e.preventDefault();
+        const clean = newRoleInput.trim();
+        if (!clean) return;
+        registerRoleIfNew(clean);
+        setNewStaffForm((prev) => ({ ...prev, positionPreset: clean, customPosition: '' }));
+        setNewRoleInput('');
+        triggerToast('Role Created', `"${clean}" added to available roster roles.`, 'success');
+      };
 
       const coverageByDate = useMemo(() => {
         const map = {};
@@ -1044,7 +1278,7 @@
         let compliantDays = 0;
         let breachDays = 0;
         let onRoadPersonDays = 0;
-        let leavePersonDays = 0;
+        let totalOvertimeHours = 0;
 
         for (const d of ALL_ROSTER_DAYS) {
           const cov = coverageByDate[d.iso];
@@ -1055,9 +1289,17 @@
             else compliantDays++;
           }
           onRoadPersonDays += cov.awayOrRoadList.length;
-          leavePersonDays += cov.leaveList.length;
+          for (const b of cov.staffBreakdown) {
+            totalOvertimeHours += Number(b.overtimeHours || 0);
+          }
         }
-        return { totalWorkdays, compliantDays, breachDays, onRoadPersonDays, leavePersonDays };
+        return {
+          totalWorkdays,
+          compliantDays,
+          breachDays,
+          onRoadPersonDays,
+          totalOvertimeHours: Number(totalOvertimeHours.toFixed(1)),
+        };
       }, [coverageByDate]);
 
       const activeMonthMeta = ROSTER_MONTHS[selectedMonthIdx] || ROSTER_MONTHS[0];
@@ -1141,6 +1383,8 @@
         newStatus,
         note,
         submittedBy,
+        breakMins = null,
+        overtimeHours = 0,
         splitPlan = null,
       }) => {
         const staff = staffList.find((s) => s.id === staffId);
@@ -1153,6 +1397,7 @@
         const actor = submittedBy?.trim() || staff.name;
         const nextOverrides = { ...overrides };
         const newAuditEntries = [];
+        const otHrs = Math.max(0, Number(overtimeHours) || 0);
 
         const effectiveStatusLabel =
           splitPlan && splitPlan.enabled
@@ -1161,12 +1406,21 @@
 
         for (const d of affectedDays) {
           const prevEntry = getEffectiveEntry(staff, d, overrides);
+          const resolvedBreak =
+            typeof breakMins === 'number'
+              ? Math.max(0, breakMins)
+              : getDefaultBreakMinsForShift(staff, effectiveStatusLabel);
+          const hoursCalc = computeEntryHours(staff, effectiveStatusLabel, splitPlan, resolvedBreak, otHrs);
+
           const cellKey = `${d.iso}::${staff.id}`;
           nextOverrides[cellKey] = {
             status: effectiveStatusLabel,
             note: note?.trim() || '',
             updatedBy: actor,
             updatedAt: nowIso,
+            breakMins: resolvedBreak,
+            overtimeHours: otHrs,
+            hours: hoursCalc,
             splitPlan: splitPlan && splitPlan.enabled ? splitPlan : null,
           };
 
@@ -1180,6 +1434,9 @@
             section: staff.section,
             previousStatus: prevEntry.status,
             newStatus: effectiveStatusLabel,
+            breakMins: resolvedBreak,
+            overtimeHours: otHrs,
+            totalHours: hoursCalc.totalHours,
             note: note?.trim() || '',
             submittedBy: actor,
           });
@@ -1212,13 +1469,18 @@
             : `${affectedDays[0].displayDate} to ${affectedDays[affectedDays.length - 1].displayDate} (${affectedDays.length} days)`;
 
         const isBreachAlert = breachDatesTriggered.length > 0;
+        const hasOvertime = otHrs > 0;
         const managerNames = managers.map((m) => m.name).join(' & ');
 
         const alertTitle = isBreachAlert
           ? `COVERAGE BREACH & STATUS CHANGE: ${staff.name} → ${effectiveStatusLabel}`
+          : hasOvertime
+          ? `OVERTIME LODGED (${otHrs}h OT): ${staff.name} → ${effectiveStatusLabel}`
           : `Roster Status Update: ${staff.name} → ${effectiveStatusLabel}`;
 
         const alertSummary = `${staff.name} (${staff.section} • ${staff.location || 'Perth'}) updated status to "${effectiveStatusLabel}" for ${dateRangeLabel}.${
+          hasOvertime ? ` Overtime logged: ${otHrs}h.` : ''
+        }${
           note?.trim() ? ` Location/Note: "${note.trim()}".` : ''
         }${
           isBreachAlert
@@ -1241,7 +1503,7 @@
                     type: 'TextBlock',
                     size: 'Medium',
                     weight: 'Bolder',
-                    color: isBreachAlert ? 'Attention' : 'Accent',
+                    color: isBreachAlert ? 'Attention' : hasOvertime ? 'Warning' : 'Accent',
                     text: alertTitle,
                     wrap: true,
                   },
@@ -1250,6 +1512,7 @@
                     facts: [
                       { title: 'Staff Member:', value: `${staff.name} (${staff.section} • ${staff.location || 'Perth'})` },
                       { title: 'New Status:', value: effectiveStatusLabel },
+                      { title: 'Overtime Hours:', value: hasOvertime ? `${otHrs} hrs` : '0 hrs' },
                       { title: 'Date(s):', value: dateRangeLabel },
                       { title: 'Location / Note:', value: note?.trim() || 'None provided' },
                       {
@@ -1278,6 +1541,7 @@
           staffName: staff.name,
           staffSection: staff.section,
           newStatus: effectiveStatusLabel,
+          overtimeHours: otHrs,
           note: note?.trim() || '',
           dateRangeLabel,
           submittedBy: actor,
@@ -1303,7 +1567,11 @@
         setNotifications((prev) => [newNotification, ...prev]);
 
         triggerToast(
-          isBreachAlert ? 'Manager Alert Sent — Coverage Breach Flagged' : 'Roster Updated & Managers Advised',
+          isBreachAlert
+            ? 'Manager Alert Sent — Coverage Breach Flagged'
+            : hasOvertime
+            ? `Overtime (${otHrs}h) Logged & Managers Advised`
+            : 'Roster Updated & Managers Advised',
           `${staff.name} marked as ${effectiveStatusLabel} (${dateRangeLabel}). ${
             newNotification.webhookDispatched ? 'Posted to Microsoft Teams for' : 'Logged for'
           } ${managerNames}.`,
@@ -1341,7 +1609,7 @@
                   },
                   {
                     type: 'TextBlock',
-                    text: 'Test notification verified. Any Away, On Road, Split-Day, Leave, or Coverage Breach updates will post automatically here for Steven Tull & Christoff Van Blommestein.',
+                    text: 'Test notification verified. RDO, On Road, Split-Day, Overtime, Leave, and Coverage Breach updates will post automatically here for Steven Tull & Christoff Van Blommestein.',
                     wrap: true,
                   },
                 ],
@@ -1357,7 +1625,7 @@
           });
           triggerToast(
             'Test Teams Card Dispatched',
-            'Check your Microsoft Teams channel or group chat to confirm the Adaptive Card arrived.',
+            'Check your Microsoft Teams chat or channel to confirm the Adaptive Card arrived.',
             'success'
           );
         } catch (err) {
@@ -1403,6 +1671,8 @@
             ? newStaffForm.customPosition.trim() || 'Team Member'
             : newStaffForm.positionPreset;
 
+        registerRoleIfNew(resolvedPosition);
+
         const resolvedShift =
           newStaffForm.shiftPreset === 'CUSTOM'
             ? newStaffForm.customShiftLabel.trim() ||
@@ -1416,36 +1686,28 @@
           section: areaMeta.section,
           location: areaMeta.location,
           defaultShift: resolvedShift,
+          defaultBreakMins: Math.max(0, Number(newStaffForm.defaultBreakMins) || 0),
+          weeklySchedule: {
+            1: resolvedShift,
+            2: resolvedShift,
+            3: resolvedShift,
+            4: resolvedShift,
+            5: resolvedShift,
+          },
           isManager: Boolean(newStaffForm.isManager),
         };
 
         setStaffList((prev) => [...prev, newMember]);
-        setAuditLogs((prev) => [
-          {
-            id: `${Date.now()}-add`,
-            timestamp: new Date().toISOString(),
-            dateIso: ALL_ROSTER_DAYS[0].iso,
-            displayDate: ALL_ROSTER_DAYS[0].displayDate,
-            staffId: newMember.id,
-            staffName: newMember.name,
-            section: newMember.section,
-            previousStatus: 'Not on Roster',
-            newStatus: `${newMember.role} • ${newMember.defaultShift} (${newMember.location})`,
-            note: 'Added to roster',
-            submittedBy: 'Roster Admin',
-          },
-          ...prev,
-        ]);
-
         setNewStaffForm({
           name: '',
-          positionPreset: 'Product Support Representative',
+          positionPreset: resolvedPosition,
           customPosition: '',
           coverageArea: 'Perth::Office',
           shiftPreset: '08:00 - 16:00 (Office)',
           customShiftStart: '08:00',
           customShiftEnd: '16:00',
           customShiftLabel: '',
+          defaultBreakMins: 30,
           isManager: false,
         });
 
@@ -1454,6 +1716,54 @@
           `${newMember.name} (${newMember.role}) assigned to ${newMember.location} ${newMember.section} on ${newMember.defaultShift}.`,
           'success'
         );
+      };
+
+      const handleSaveStaffRosterEdit = (e) => {
+        e.preventDefault();
+        if (!editingStaffModal) return;
+
+        const areaMeta =
+          COVERAGE_AREA_OPTIONS.find((a) => a.value === editingStaffModal.coverageArea) ||
+          COVERAGE_AREA_OPTIONS[1];
+
+        const resolvedRole =
+          editingStaffModal.rolePreset === 'CUSTOM'
+            ? editingStaffModal.customRole.trim() || editingStaffModal.role || 'Team Member'
+            : editingStaffModal.rolePreset || editingStaffModal.role;
+
+        registerRoleIfNew(resolvedRole);
+
+        const wk = editingStaffModal.weeklySchedule;
+        const rdoDays = [1, 2, 3, 4, 5]
+          .filter((d) => wk[d] === 'RDO')
+          .map((d) => DAY_SHORT[d]);
+        const monShift = wk[1] || areaMeta.recommendedShift;
+        const summaryShift =
+          rdoDays.length > 0 ? `${monShift} • ${rdoDays.join('/')} RDO` : monShift;
+
+        setStaffList((prev) =>
+          prev.map((s) =>
+            s.id === editingStaffModal.id
+              ? {
+                  ...s,
+                  name: editingStaffModal.name.trim() || s.name,
+                  role: resolvedRole,
+                  section: areaMeta.section,
+                  location: areaMeta.location,
+                  defaultShift: summaryShift,
+                  defaultBreakMins: Math.max(0, Number(editingStaffModal.defaultBreakMins) || 0),
+                  weeklySchedule: { ...wk },
+                }
+              : s
+          )
+        );
+
+        triggerToast(
+          'Staff Roster Updated',
+          `Saved weekly shift pattern & break rule for ${editingStaffModal.name}.`,
+          'success'
+        );
+        setEditingStaffModal(null);
       };
 
       const handleRemoveStaffMember = (staffId) => {
@@ -1468,25 +1778,27 @@
           setLodgePrefill((prev) => ({ ...prev, staffId: remaining[0]?.id || '' }));
         }
         setConfirmRemoveId(null);
-
-        setAuditLogs((prev) => [
-          {
-            id: `${Date.now()}-rem`,
-            timestamp: new Date().toISOString(),
-            dateIso: ALL_ROSTER_DAYS[0].iso,
-            displayDate: ALL_ROSTER_DAYS[0].displayDate,
-            staffId: target.id,
-            staffName: target.name,
-            section: target.section,
-            previousStatus: `${target.role} • ${target.defaultShift}`,
-            newStatus: 'Removed from Roster',
-            note: `Removed from ${target.location || 'Perth'} ${target.section}`,
-            submittedBy: 'Roster Admin',
-          },
-          ...prev,
-        ]);
-
         triggerToast('Team Member Removed', `${target.name} has been removed from the roster.`, 'info');
+      };
+
+      const openStaffEditor = (s) => {
+        const hasRoleInList = roleOptions.includes(s.role);
+        setEditingStaffModal({
+          id: s.id,
+          name: s.name,
+          role: s.role,
+          rolePreset: hasRoleInList ? s.role : 'CUSTOM',
+          customRole: hasRoleInList ? '' : s.role,
+          coverageArea: `${s.location || 'Perth'}::${s.section}`,
+          defaultBreakMins: s.defaultBreakMins ?? 30,
+          weeklySchedule: {
+            1: s.weeklySchedule?.[1] || '08:00 - 16:00 (Office)',
+            2: s.weeklySchedule?.[2] || '08:00 - 16:00 (Office)',
+            3: s.weeklySchedule?.[3] || '08:00 - 16:00 (Office)',
+            4: s.weeklySchedule?.[4] || '08:00 - 16:00 (Office)',
+            5: s.weeklySchedule?.[5] || '08:00 - 16:00 (Office)',
+          },
+        });
       };
 
       const modalPreviewBreach = useMemo(() => {
@@ -1503,6 +1815,8 @@
               ? `Split: ${computedSplit.onsiteHours}h ${computedSplit.onsiteArea} + ${computedSplit.remainderHours}h ${computedSplit.remainderStatus}`
               : lodgePrefill.status,
             note: lodgePrefill.note,
+            breakMins: lodgePrefill.breakMins,
+            overtimeHours: lodgePrefill.overtimeHours,
             splitPlan: computedSplit,
           };
         }
@@ -1573,6 +1887,8 @@
                       onsiteHours: 3,
                       onsiteStartTime: '08:00',
                       remainderStatus: 'On Road',
+                      breakMins: 30,
+                      overtimeHours: 0,
                       note: '',
                       submittedBy: '',
                     });
@@ -1581,7 +1897,7 @@
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FF5B1F] hover:bg-[#e54d14] text-white font-black text-xs sm:text-sm shadow-lg shadow-[#FF5B1F]/25 transition cursor-pointer"
                 >
                   <Icon name="truck" className="w-4 h-4" />
-                  <span>Lodge Away / Split Day</span>
+                  <span>Lodge Away / Split / OT</span>
                 </button>
 
                 <button
@@ -1707,7 +2023,7 @@
               <div className="bg-[#0C1B45] border border-[#1E336E] rounded-xl p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    On Road / Away Logged
+                    On Road / Overtime Logged
                   </span>
                   <Icon name="truck" className="w-4 h-4 text-[#FF5B1F]" />
                 </div>
@@ -1715,10 +2031,10 @@
                   <span className="text-2xl font-black text-[#FF5B1F] font-mono">
                     {yearStats.onRoadPersonDays}
                   </span>
-                  <span className="text-xs text-slate-300">staff-days logged</span>
+                  <span className="text-xs text-slate-300">away days • {yearStats.totalOvertimeHours}h OT</span>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-300">
-                  Tracked separately from physical on-site branch cover
+                  Breaks deducted automatically from shift hours
                 </p>
               </div>
 
@@ -1907,15 +2223,14 @@
                   <div className="flex items-center gap-2 text-slate-200">
                     <Icon name="info" className="w-4 h-4 text-[#FF5B1F] shrink-0" />
                     <span>
-                      Click any cell to select <strong>On Road</strong>, <strong>Sick</strong>,{' '}
-                      <strong>Leave</strong>, <strong>Working From Home</strong>, <strong>Split Day</strong>, or{' '}
-                      <strong>On Shift</strong> — updates immediately and advises managers in Teams.
+                      Click any cell to set status, <strong>RDO</strong>, <strong>Break (mins)</strong>, or{' '}
+                      <strong>Overtime (hrs)</strong> — calculates net hours and advises managers in Teams.
                     </span>
                   </div>
                   <div className="flex items-center gap-3 text-[11px] font-semibold flex-wrap">
                     <span className="inline-flex items-center gap-1.5 text-amber-300">
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                      WH 06:30–14:30
+                      WH 06:30–14:30 / RDO
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-emerald-300">
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
@@ -1928,10 +2243,6 @@
                     <span className="inline-flex items-center gap-1.5 text-indigo-300">
                       <span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />
                       PHE 08:00–16:00
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-teal-300">
-                      <span className="w-2.5 h-2.5 rounded-full bg-teal-400" />
-                      5hr / Custom Shifts
                     </span>
                   </div>
                 </div>
@@ -1954,7 +2265,7 @@
                             return (
                               <th
                                 key={d.iso}
-                                className={`px-3 py-2.5 text-center min-w-[155px] border-r border-[#1E336E]/80 ${
+                                className={`px-3 py-2.5 text-center min-w-[165px] border-r border-[#1E336E]/80 ${
                                   cov?.hasBreach
                                     ? 'bg-rose-950/60'
                                     : d.isWeekend
@@ -2047,6 +2358,8 @@
                                         staff,
                                         dateObj: d,
                                         note: entry.note || '',
+                                        breakMins: entry.breakMins,
+                                        overtimeHours: entry.overtimeHours || 0,
                                       })
                                     }
                                     className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${meta.badgeClass}`}
@@ -2060,12 +2373,17 @@
                                         />
                                       )}
                                     </div>
-                                    {entry.splitPlan && entry.splitPlan.enabled && (
-                                      <div className="mt-1 text-[10px] font-semibold text-sky-200/95 truncate">
-                                        {entry.splitPlan.onsiteWindow} on-site • {entry.splitPlan.remainderHours}h{' '}
-                                        {entry.splitPlan.remainderStatus}
+
+                                    {entry.hours && entry.hours.totalHours > 0 && (
+                                      <div className="mt-1 text-[10px] font-mono text-slate-200 flex items-center justify-between gap-1">
+                                        <span>{entry.hours.totalHours}h net</span>
+                                        {entry.breakMins > 0 && <span>-{entry.breakMins}m brk</span>}
+                                        {entry.overtimeHours > 0 && (
+                                          <span className="text-amber-300 font-bold">+{entry.overtimeHours}h OT</span>
+                                        )}
                                       </div>
                                     )}
+
                                     {entry.note && (
                                       <div className="mt-1 text-[10px] font-normal opacity-90 truncate flex items-center gap-1">
                                         <Icon name="mapPin" className="w-2.5 h-2.5 shrink-0" />
@@ -2075,7 +2393,7 @@
                                   </button>
 
                                   {isSelectedPopover && (
-                                    <div className="absolute left-2 top-full mt-1 z-40 w-64 bg-slate-900 border border-slate-600 rounded-xl shadow-2xl p-3 space-y-2.5">
+                                    <div className="absolute left-2 top-full mt-1 z-40 w-72 bg-slate-900 border border-slate-600 rounded-xl shadow-2xl p-3 space-y-2.5">
                                       <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
                                         <div>
                                           <p className="text-xs font-extrabold text-white">{staff.name}</p>
@@ -2087,6 +2405,47 @@
                                         >
                                           <Icon name="xCircle" className="w-4 h-4" />
                                         </button>
+                                      </div>
+
+                                      <div className="grid grid-cols-2 gap-2">
+                                        <div>
+                                          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                                            Break (mins)
+                                          </label>
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            max={180}
+                                            step={5}
+                                            value={quickCellPopover.breakMins}
+                                            onChange={(e) =>
+                                              setQuickCellPopover({
+                                                ...quickCellPopover,
+                                                breakMins: Math.max(0, parseInt(e.target.value || '0', 10)),
+                                              })
+                                            }
+                                            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="block text-[10px] font-bold uppercase text-amber-300 mb-1">
+                                            Overtime (hrs)
+                                          </label>
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            max={16}
+                                            step={0.5}
+                                            value={quickCellPopover.overtimeHours}
+                                            onChange={(e) =>
+                                              setQuickCellPopover({
+                                                ...quickCellPopover,
+                                                overtimeHours: Math.max(0, parseFloat(e.target.value || '0')),
+                                              })
+                                            }
+                                            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-white"
+                                          />
+                                        </div>
                                       </div>
 
                                       <div>
@@ -2102,7 +2461,7 @@
                                               note: e.target.value,
                                             })
                                           }
-                                          placeholder="e.g. Kalgoorlie site visit, WFH..."
+                                          placeholder="e.g. Kalgoorlie site visit, OT..."
                                           className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
                                         />
                                       </div>
@@ -2111,24 +2470,19 @@
                                         <p className="text-[10px] font-bold uppercase text-slate-400">
                                           Select Status (Auto-Updates &amp; Advises Managers)
                                         </p>
-                                        <div className="grid grid-cols-1 gap-1 max-h-56 overflow-y-auto pr-0.5">
+                                        <div className="grid grid-cols-1 gap-1 max-h-48 overflow-y-auto pr-0.5">
                                           {[
                                             {
-                                              label: `On Shift (${getDefaultStaffShiftForDay(staff, d)})`,
+                                              label: `Roster Default (${getDefaultStaffShiftForDay(staff, d)})`,
                                               val: getDefaultStaffShiftForDay(staff, d),
                                             },
-                                            ...(staff.section === 'Warehouse'
-                                              ? [
-                                                  { label: '06:30 - 14:30 (Warehouse)', val: '06:30 - 14:30 (Warehouse)' },
-                                                  { label: '07:00 - 15:00 (Warehouse)', val: '07:00 - 15:00 (Warehouse)' },
-                                                ]
-                                              : []),
-                                            ...(staff.section === 'Office' && staff.location !== 'Port Hedland'
-                                              ? [
-                                                  { label: '08:00 - 13:00 (5hr)', val: '08:00 - 13:00 (5hr)' },
-                                                  { label: '11:00 - 16:00 (5hr)', val: '11:00 - 16:00 (5hr)' },
-                                                ]
-                                              : []),
+                                            { label: 'RDO', val: 'RDO' },
+                                            { label: '06:30 - 14:30 (Warehouse)', val: '06:30 - 14:30 (Warehouse)' },
+                                            { label: '07:00 - 15:00 (Warehouse)', val: '07:00 - 15:00 (Warehouse)' },
+                                            { label: '08:00 - 16:00 (Office)', val: '08:00 - 16:00 (Office)' },
+                                            { label: '08:00 - 16:00 (Port Hedland)', val: '08:00 - 16:00 (Port Hedland)' },
+                                            { label: '08:00 - 13:00 (5hr)', val: '08:00 - 13:00 (5hr)' },
+                                            { label: '11:00 - 16:00 (5hr)', val: '11:00 - 16:00 (5hr)' },
                                             ...AWAY_ONLY_OPTIONS.map((opt) => ({ label: opt, val: opt })),
                                           ]
                                             .filter((item, idx, arr) => arr.findIndex((x) => x.val === item.val) === idx)
@@ -2142,6 +2496,8 @@
                                                     endDateIso: d.iso,
                                                     newStatus: item.val,
                                                     note: quickCellPopover.note,
+                                                    breakMins: quickCellPopover.breakMins,
+                                                    overtimeHours: quickCellPopover.overtimeHours,
                                                     submittedBy: staff.name,
                                                   });
                                                   setQuickCellPopover(null);
@@ -2170,6 +2526,8 @@
                                                 onsiteHours: 3,
                                                 onsiteStartTime: '08:00',
                                                 remainderStatus: 'On Road',
+                                                breakMins: quickCellPopover.breakMins ?? 30,
+                                                overtimeHours: quickCellPopover.overtimeHours || 0,
                                                 note: quickCellPopover.note || '',
                                                 submittedBy: staff.name,
                                               });
@@ -2442,34 +2800,41 @@
 
               const staffRangeTotals = visibleHistoryStaff.map((s) => {
                 let shiftsWorked = 0;
-                let splitDays = 0;
+                let rdoDays = 0;
                 let onRoadDays = 0;
-                let wfhDays = 0;
-                let leaveOrSickDays = 0;
+                let totalNetHours = 0;
+                let totalBreakMins = 0;
+                let totalOvertimeHours = 0;
 
                 for (const item of rangeDays) {
-                  const entry = item.record?.staffBreakdown?.find((b) => b.staffId === s.id);
                   const eff = getEffectiveEntry(s, item.dateObj, overrides);
-                  const st = entry?.status || eff.status;
-                  const sp = entry?.splitPlan || eff.splitPlan;
+                  const st = eff.status;
+                  const sp = eff.splitPlan;
 
-                  if (sp && sp.enabled) {
-                    splitDays++;
+                  totalNetHours += Number(eff.hours?.totalHours || 0);
+                  totalBreakMins += Number(eff.breakMins || 0);
+                  totalOvertimeHours += Number(eff.overtimeHours || 0);
+
+                  if (st === 'RDO') {
+                    rdoDays++;
+                  } else if (sp && sp.enabled) {
                     if (sp.remainderStatus === 'On Road') onRoadDays++;
-                    else if (sp.remainderStatus === 'Working From Home') wfhDays++;
-                    else if (sp.remainderStatus === 'Leave' || sp.remainderStatus === 'Sick') leaveOrSickDays++;
-                  } else if (isOnsiteShiftString(st)) {
+                  } else if (isWorkingStatusString(st) && st !== 'On Road') {
                     shiftsWorked++;
                   } else if (st === 'On Road') {
                     onRoadDays++;
-                  } else if (st === 'Working From Home') {
-                    wfhDays++;
-                  } else if (st === 'Leave' || st === 'Sick') {
-                    leaveOrSickDays++;
                   }
                 }
 
-                return { staff: s, shiftsWorked, splitDays, onRoadDays, wfhDays, leaveOrSickDays };
+                return {
+                  staff: s,
+                  shiftsWorked,
+                  rdoDays,
+                  onRoadDays,
+                  totalNetHours: Number(totalNetHours.toFixed(1)),
+                  totalBreakHours: Number((totalBreakMins / 60).toFixed(1)),
+                  totalOvertimeHours: Number(totalOvertimeHours.toFixed(1)),
+                };
               });
 
               return (
@@ -2478,10 +2843,10 @@
                     <div>
                       <h2 className="text-sm font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
                         <Icon name="history" className="w-4 h-4 text-sky-400" />
-                        <span>Historical Roster &amp; Shift Audit (Dec 2026 – 2027)</span>
+                        <span>Historical Roster, Hours, Breaks &amp; Overtime Audit (Dec 2026 – 2027)</span>
                       </h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Filter any date range from Dec 2026 through Dec 2027 to review shifts, away notes, coverage, and logged changes.
+                        Filter any date range from Dec 2026 through Dec 2027 to review shifts, RDOs, breaks, net hours, and overtime.
                       </p>
                     </div>
 
@@ -2567,50 +2932,55 @@
                     </div>
                   </div>
 
-                  {/* Per-Staff Shift & Away Summary Cards */}
+                  {/* Per-Staff Hours, Breaks & Overtime Totals */}
                   <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-3">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
-                      Shift &amp; Away Totals ({safeStart} → {safeEnd} • {rangeDays.length} days)
+                      Hours, Breaks &amp; Overtime Totals ({safeStart} → {safeEnd} • {rangeDays.length} days)
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {staffRangeTotals.map(({ staff, shiftsWorked, splitDays, onRoadDays, wfhDays, leaveOrSickDays }) => (
-                        <div
-                          key={staff.id}
-                          className="bg-slate-900/90 border border-slate-800 rounded-lg p-3 flex items-center justify-between gap-2"
-                        >
-                          <div>
-                            <div className="text-xs font-bold text-white">{staff.name}</div>
-                            <div className="text-[10px] text-slate-400">
-                              {staff.role} • {staff.location || 'Perth'}
+                      {staffRangeTotals.map(
+                        ({ staff, shiftsWorked, rdoDays, onRoadDays, totalNetHours, totalBreakHours, totalOvertimeHours }) => (
+                          <div
+                            key={staff.id}
+                            className="bg-slate-900/90 border border-slate-800 rounded-lg p-3 space-y-2"
+                          >
+                            <div>
+                              <div className="text-xs font-bold text-white">{staff.name}</div>
+                              <div className="text-[10px] text-slate-400">
+                                {staff.role} • {staff.location || 'Perth'}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono">
+                              <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">
+                                {totalNetHours}h Net
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold">
+                                {shiftsWorked} Shifts
+                              </span>
+                              {rdoDays > 0 && (
+                                <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-200 font-bold">
+                                  {rdoDays} RDO
+                                </span>
+                              )}
+                              {onRoadDays > 0 && (
+                                <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                                  {onRoadDays} Road
+                                </span>
+                              )}
+                              {totalBreakHours > 0 && (
+                                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                                  {totalBreakHours}h Brk
+                                </span>
+                              )}
+                              {totalOvertimeHours > 0 && (
+                                <span className="px-2 py-0.5 rounded bg-[#FF5B1F]/25 text-[#FF5B1F] font-extrabold">
+                                  +{totalOvertimeHours}h OT
+                                </span>
+                              )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1.5 flex-wrap justify-end text-[11px] font-mono">
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold">
-                              {shiftsWorked} Shifts
-                            </span>
-                            {splitDays > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">
-                                {splitDays} Split
-                              </span>
-                            )}
-                            {onRoadDays > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
-                                {onRoadDays} Road
-                              </span>
-                            )}
-                            {wfhDays > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-300 font-bold">
-                                {wfhDays} WFH
-                              </span>
-                            )}
-                            {leaveOrSickDays > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">
-                                {leaveOrSickDays} Off/Sick
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
+                        )
+                      )}
                     </div>
                   </div>
 
@@ -2652,7 +3022,7 @@
                             {visibleHistoryStaff.map((s) => (
                               <th
                                 key={s.id}
-                                className="px-3 py-2.5 font-extrabold text-slate-300 min-w-[155px] border-r border-slate-800/70"
+                                className="px-3 py-2.5 font-extrabold text-slate-300 min-w-[165px] border-r border-slate-800/70"
                               >
                                 <div>{s.name}</div>
                                 <div className="text-[10px] font-normal text-slate-400">{s.location || 'Perth'}</div>
@@ -2697,25 +3067,22 @@
                               </td>
 
                               {visibleHistoryStaff.map((s) => {
-                                const entry = record?.staffBreakdown?.find((b) => b.staffId === s.id);
                                 const eff = getEffectiveEntry(s, dateObj, overrides);
-                                const st = entry?.status || eff.status;
-                                const sp = entry?.splitPlan || eff.splitPlan;
-                                const nt = entry?.note || '';
-                                const meta = getStatusMeta(st, sp);
+                                const meta = getStatusMeta(eff.status, eff.splitPlan);
 
                                 return (
                                   <td key={s.id} className="px-2.5 py-2 border-r border-slate-800/60">
                                     <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${meta.badgeClass}`}>
                                       {meta.shortLabel}
                                     </span>
-                                    {sp && sp.enabled && (
-                                      <div className="mt-1 text-[10px] text-sky-300">
-                                        {sp.onsiteWindow} on-site • {sp.remainderHours}h {sp.remainderStatus}
+                                    {eff.hours && eff.hours.totalHours > 0 && (
+                                      <div className="mt-1 text-[10px] font-mono text-slate-300">
+                                        {eff.hours.totalHours}h net ({eff.breakMins}m brk
+                                        {eff.overtimeHours > 0 ? `, +${eff.overtimeHours}h OT` : ''})
                                       </div>
                                     )}
-                                    {nt && (
-                                      <div className="mt-1 text-[10px] text-slate-300 truncate max-w-[145px]">{nt}</div>
+                                    {eff.note && (
+                                      <div className="mt-1 text-[10px] text-slate-300 truncate max-w-[155px]">{eff.note}</div>
                                     )}
                                   </td>
                                 );
@@ -2731,7 +3098,7 @@
                   <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-3">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
                       <Icon name="history" className="w-4 h-4 text-amber-400" />
-                      <span>Recorded Status Changes &amp; Revisions in Range ({rangeAuditLogs.length})</span>
+                      <span>Recorded Status Changes, Breaks &amp; Overtime in Range ({rangeAuditLogs.length})</span>
                     </h3>
 
                     {rangeAuditLogs.length === 0 ? (
@@ -2760,6 +3127,16 @@
                                 <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
                                   {log.newStatus}
                                 </span>
+                                {typeof log.totalHours === 'number' && log.totalHours > 0 && (
+                                  <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 font-mono">
+                                    {log.totalHours}h net ({log.breakMins || 0}m brk)
+                                  </span>
+                                )}
+                                {log.overtimeHours > 0 && (
+                                  <span className="px-2 py-0.5 rounded bg-[#FF5B1F]/25 text-[#FF5B1F] font-mono font-bold">
+                                    +{log.overtimeHours}h OT
+                                  </span>
+                                )}
                                 {log.note && <span className="text-slate-300 italic">"{log.note}"</span>}
                               </div>
                             </div>
@@ -2787,7 +3164,7 @@
                         <span>Microsoft Teams Manager Alert Feed</span>
                       </h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Every away/on-road/split-day update advises {managers.map((m) => m.name).join(' & ')}.
+                        Away, RDO, split-day, overtime, and coverage breach updates advise {managers.map((m) => m.name).join(' & ')}.
                       </p>
                     </div>
                     {unreadCount > 0 && (
@@ -2802,7 +3179,7 @@
 
                   {notifications.length === 0 ? (
                     <div className="p-8 text-center border border-dashed border-slate-700 rounded-xl text-xs text-slate-400">
-                      No manager notifications dispatched yet. Lodge an Away / On Road / Split Day update to test Teams alerts.
+                      No manager notifications dispatched yet. Lodge an Away, Split Day, or Overtime update to test Teams alerts.
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -2905,17 +3282,17 @@
               </div>
             )}
 
-            {/* VIEW 5: STAFF DIRECTORY, ADD/REMOVE & MINIMUM COVERAGE RULES */}
+            {/* VIEW 5: STAFF DIRECTORY, WEEKLY ROSTER / RDO EDITOR, ROLE CREATOR & MINIMUM RULES */}
             {activeTab === 'staff' && (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>
                       <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
-                        PER &amp; PHE Branch Staff, Shifts &amp; Coverage Areas
+                        PER &amp; PHE Branch Staff, Standard Weeks, RDOs &amp; Breaks
                       </h2>
                       <p className="text-xs text-slate-400 mt-0.5">
-                        Add or remove staff members and manage default shifts, positions, and Teams alert recipients.
+                        Click any staff member row or <strong>Edit Roster / RDO</strong> to customize Mon–Fri shifts, RDOs, WFH, custom hours, and breaks.
                       </p>
                     </div>
                     <span className="text-xs font-mono text-slate-300 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
@@ -2927,16 +3304,20 @@
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
-                          <th className="py-2.5 px-3">Name &amp; Position</th>
+                          <th className="py-2.5 px-3">Name &amp; Role</th>
                           <th className="py-2.5 px-3">Coverage Area</th>
-                          <th className="py-2.5 px-3">Default Shift</th>
+                          <th className="py-2.5 px-3">Standard Week &amp; Break</th>
                           <th className="py-2.5 px-3">Teams Alert</th>
-                          <th className="py-2.5 px-3 text-right">Remove</th>
+                          <th className="py-2.5 px-3 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/70">
                         {staffList.map((s) => (
-                          <tr key={s.id} className="hover:bg-slate-800/30">
+                          <tr
+                            key={s.id}
+                            onClick={() => openStaffEditor(s)}
+                            className="hover:bg-slate-800/50 transition cursor-pointer"
+                          >
                             <td className="py-3 px-3">
                               <div className="font-bold text-white">{s.name}</div>
                               <div className="text-[11px] text-slate-400">{s.role}</div>
@@ -2958,8 +3339,13 @@
                                 </span>
                               </div>
                             </td>
-                            <td className="py-3 px-3 font-mono text-slate-200">{s.defaultShift}</td>
-                            <td className="py-3 px-3">
+                            <td className="py-3 px-3 font-mono text-slate-200">
+                              <div>{s.defaultShift}</div>
+                              <div className="text-[10px] text-slate-400 mt-0.5">
+                                Default break: {s.defaultBreakMins ?? 30} mins
+                              </div>
+                            </td>
+                            <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
                               <button
                                 onClick={() => {
                                   setStaffList((prev) =>
@@ -2977,35 +3363,45 @@
                                 {s.isManager ? 'Receives Alerts' : 'Standard Staff'}
                               </button>
                             </td>
-                            <td className="py-3 px-3 text-right">
-                              {confirmRemoveId === s.id ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveStaffMember(s.id)}
-                                    className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-[10px] cursor-pointer"
-                                  >
-                                    Confirm
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmRemoveId(null)}
-                                    className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] cursor-pointer"
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              ) : (
+                            <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+                              <div className="inline-flex items-center gap-1.5 justify-end">
                                 <button
                                   type="button"
-                                  onClick={() => setConfirmRemoveId(s.id)}
-                                  title={`Remove ${s.name}`}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-500/30 text-[11px] font-bold transition cursor-pointer"
+                                  onClick={() => openStaffEditor(s)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-sky-950/60 hover:bg-sky-900/80 text-sky-300 border border-sky-500/30 text-[11px] font-bold transition cursor-pointer"
                                 >
-                                  <Icon name="trash" className="w-3.5 h-3.5" />
-                                  <span>Remove</span>
+                                  <Icon name="edit" className="w-3.5 h-3.5" />
+                                  <span>Edit Roster / RDO</span>
                                 </button>
-                              )}
+
+                                {confirmRemoveId === s.id ? (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveStaffMember(s.id)}
+                                      className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-[10px] cursor-pointer"
+                                    >
+                                      Confirm
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmRemoveId(null)}
+                                      className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px] cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmRemoveId(s.id)}
+                                    title={`Remove ${s.name}`}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 border border-rose-500/30 text-[11px] font-bold transition cursor-pointer"
+                                  >
+                                    <Icon name="trash" className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -3041,7 +3437,7 @@
 
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                        Position / Role *
+                        Role *
                       </label>
                       <select
                         value={newStaffForm.positionPreset}
@@ -3050,18 +3446,18 @@
                         }
                         className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
                       >
-                        {POSITION_OPTIONS.map((pos) => (
+                        {roleOptions.map((pos) => (
                           <option key={pos} value={pos}>
                             {pos}
                           </option>
                         ))}
-                        <option value="CUSTOM">Custom Position...</option>
+                        <option value="CUSTOM">Custom Role...</option>
                       </select>
                       {newStaffForm.positionPreset === 'CUSTOM' && (
                         <input
                           type="text"
                           required
-                          placeholder="Enter custom position title"
+                          placeholder="Enter custom role title"
                           value={newStaffForm.customPosition}
                           onChange={(e) =>
                             setNewStaffForm({ ...newStaffForm, customPosition: e.target.value })
@@ -3099,69 +3495,93 @@
                       </select>
                     </div>
 
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                        Roster Shift *
-                      </label>
-                      <select
-                        value={newStaffForm.shiftPreset}
-                        onChange={(e) =>
-                          setNewStaffForm({ ...newStaffForm, shiftPreset: e.target.value })
-                        }
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
-                      >
-                        <option value="06:30 - 14:30 (Warehouse)">06:30 - 14:30 (Warehouse)</option>
-                        <option value="07:00 - 15:00 (Warehouse)">07:00 - 15:00 (Warehouse)</option>
-                        <option value="08:00 - 16:00 (Office)">08:00 - 16:00 (Office)</option>
-                        <option value="08:00 - 16:00 (Port Hedland)">08:00 - 16:00 (Port Hedland)</option>
-                        <option value="08:00 - 13:00 (5hr)">08:00 - 13:00 (5hr)</option>
-                        <option value="11:00 - 16:00 (5hr)">11:00 - 16:00 (5hr)</option>
-                        <option value="CUSTOM">Custom Shift...</option>
-                      </select>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          Roster Shift *
+                        </label>
+                        <select
+                          value={newStaffForm.shiftPreset}
+                          onChange={(e) =>
+                            setNewStaffForm({ ...newStaffForm, shiftPreset: e.target.value })
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                        >
+                          <option value="06:30 - 14:30 (Warehouse)">06:30 - 14:30 (WH)</option>
+                          <option value="07:00 - 15:00 (Warehouse)">07:00 - 15:00 (WH)</option>
+                          <option value="08:00 - 16:00 (Office)">08:00 - 16:00 (PER)</option>
+                          <option value="08:00 - 16:00 (Port Hedland)">08:00 - 16:00 (PHE)</option>
+                          <option value="08:00 - 13:00 (5hr)">08:00 - 13:00 (5hr)</option>
+                          <option value="11:00 - 16:00 (5hr)">11:00 - 16:00 (5hr)</option>
+                          <option value="Working From Home">Working From Home</option>
+                          <option value="RDO">RDO</option>
+                          <option value="CUSTOM">Custom Shift / Hours...</option>
+                        </select>
+                      </div>
 
-                      {newStaffForm.shiftPreset === 'CUSTOM' && (
-                        <div className="mt-2 rounded-lg bg-slate-950 border border-slate-800 p-2.5 space-y-2">
-                          <div className="grid grid-cols-2 gap-2">
-                            <div>
-                              <label className="block text-[10px] text-slate-400 mb-0.5">Start Time</label>
-                              <input
-                                type="time"
-                                value={newStaffForm.customShiftStart}
-                                onChange={(e) =>
-                                  setNewStaffForm({ ...newStaffForm, customShiftStart: e.target.value })
-                                }
-                                className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[10px] text-slate-400 mb-0.5">End Time</label>
-                              <input
-                                type="time"
-                                value={newStaffForm.customShiftEnd}
-                                onChange={(e) =>
-                                  setNewStaffForm({ ...newStaffForm, customShiftEnd: e.target.value })
-                                }
-                                className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"
-                              />
-                            </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          Break (mins)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={180}
+                          step={5}
+                          value={newStaffForm.defaultBreakMins}
+                          onChange={(e) =>
+                            setNewStaffForm({
+                              ...newStaffForm,
+                              defaultBreakMins: Math.max(0, parseInt(e.target.value || '0', 10)),
+                            })
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-white"
+                        />
+                      </div>
+                    </div>
+
+                    {newStaffForm.shiftPreset === 'CUSTOM' && (
+                      <div className="rounded-lg bg-slate-950 border border-slate-800 p-2.5 space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Start Time</label>
+                            <input
+                              type="time"
+                              value={newStaffForm.customShiftStart}
+                              onChange={(e) =>
+                                setNewStaffForm({ ...newStaffForm, customShiftStart: e.target.value })
+                              }
+                              className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"
+                            />
                           </div>
                           <div>
-                            <label className="block text-[10px] text-slate-400 mb-0.5">
-                              Custom Shift Label (Optional)
-                            </label>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">End Time</label>
                             <input
-                              type="text"
-                              placeholder={`e.g. ${newStaffForm.customShiftStart} - ${newStaffForm.customShiftEnd} (Office)`}
-                              value={newStaffForm.customShiftLabel}
+                              type="time"
+                              value={newStaffForm.customShiftEnd}
                               onChange={(e) =>
-                                setNewStaffForm({ ...newStaffForm, customShiftLabel: e.target.value })
+                                setNewStaffForm({ ...newStaffForm, customShiftEnd: e.target.value })
                               }
-                              className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                              className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white"
                             />
                           </div>
                         </div>
-                      )}
-                    </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 mb-0.5">
+                            Custom Shift / Hours Label
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={`e.g. ${newStaffForm.customShiftStart} - ${newStaffForm.customShiftEnd} (Office)`}
+                            value={newStaffForm.customShiftLabel}
+                            onChange={(e) =>
+                              setNewStaffForm({ ...newStaffForm, customShiftLabel: e.target.value })
+                            }
+                            className="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+                    )}
 
                     <label className="flex items-center gap-2 pt-1 text-slate-300 cursor-pointer">
                       <input
@@ -3172,7 +3592,7 @@
                         }
                         className="rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-0"
                       />
-                      <span>Receive Teams roster &amp; breach alerts</span>
+                      <span>Receive Teams roster, RDO &amp; overtime alerts</span>
                     </label>
 
                     <button
@@ -3182,6 +3602,41 @@
                       <Icon name="plus" className="w-4 h-4" />
                       <span>Add to Roster</span>
                     </button>
+                  </form>
+
+                  {/* Create New Role Card */}
+                  <form
+                    onSubmit={handleCreateRole}
+                    className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-3 text-xs"
+                  >
+                    <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
+                      Create New Role
+                    </h2>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="e.g. Leading Hand / Estimator"
+                        value={newRoleInput}
+                        onChange={(e) => setNewRoleInput(e.target.value)}
+                        className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs cursor-pointer"
+                      >
+                        Create
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {roleOptions.map((r) => (
+                        <span
+                          key={r}
+                          className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-300"
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
                   </form>
 
                   {/* Minimum Daily Coverage Thresholds */}
@@ -3240,8 +3695,8 @@
                       </div>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Staff marked as <strong>On Road</strong>, <strong>Working From Home</strong>, <strong>Leave</strong>, or{' '}
-                      <strong>Sick</strong> do not count toward physical on-site branch minimums.
+                      Staff on <strong>RDO</strong>, <strong>On Road</strong>, <strong>Working From Home</strong>,{' '}
+                      <strong>Leave</strong>, or <strong>Sick</strong> do not count toward physical on-site branch minimums.
                     </p>
                   </div>
                 </div>
@@ -3249,11 +3704,214 @@
             )}
           </main>
 
-          {/* SELF-SERVICE MODAL: LODGE AWAY / SPLIT DAY / LEAVE */}
+          {/* MODAL: EDIT STAFF STANDARD WEEK / RDO / WFH / CUSTOM HOURS / ROLE / BREAKS */}
+          {editingStaffModal && (
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-[#1E293B] border border-slate-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-auto">
+                <div className="px-5 py-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-white">
+                      Edit Standard Week &amp; Role — {editingStaffModal.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Set any weekday (Mon–Fri) to shifts, RDO, WFH, or custom hours/times
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setEditingStaffModal(null)}
+                    className="text-slate-400 hover:text-white p-1 cursor-pointer"
+                  >
+                    <Icon name="xCircle" className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveStaffRosterEdit} className="p-5 space-y-4 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Role
+                      </label>
+                      <select
+                        value={editingStaffModal.rolePreset}
+                        onChange={(e) =>
+                          setEditingStaffModal({ ...editingStaffModal, rolePreset: e.target.value })
+                        }
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white"
+                      >
+                        {roleOptions.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                        <option value="CUSTOM">Custom Role...</option>
+                      </select>
+                      {editingStaffModal.rolePreset === 'CUSTOM' && (
+                        <input
+                          type="text"
+                          required
+                          value={editingStaffModal.customRole}
+                          onChange={(e) =>
+                            setEditingStaffModal({ ...editingStaffModal, customRole: e.target.value })
+                          }
+                          placeholder="Enter new role title"
+                          className="mt-2 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-white"
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Area of Coverage
+                      </label>
+                      <select
+                        value={editingStaffModal.coverageArea}
+                        onChange={(e) =>
+                          setEditingStaffModal({ ...editingStaffModal, coverageArea: e.target.value })
+                        }
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white"
+                      >
+                        {COVERAGE_AREA_OPTIONS.map((area) => (
+                          <option key={area.value} value={area.value}>
+                            {area.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Default Break Duration (minutes)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={180}
+                      step={5}
+                      value={editingStaffModal.defaultBreakMins}
+                      onChange={(e) =>
+                        setEditingStaffModal({
+                          ...editingStaffModal,
+                          defaultBreakMins: Math.max(0, parseInt(e.target.value || '0', 10)),
+                        })
+                      }
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 font-mono text-white"
+                    />
+                  </div>
+
+                  <div className="space-y-2 rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold uppercase tracking-wider text-[11px] text-amber-300">
+                        Monday – Friday Standard Week (Preset or Custom Hours/Status)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const monVal = editingStaffModal.weeklySchedule[1] || '08:00 - 16:00 (Office)';
+                          setEditingStaffModal({
+                            ...editingStaffModal,
+                            weeklySchedule: { 1: monVal, 2: monVal, 3: monVal, 4: monVal, 5: monVal },
+                          });
+                        }}
+                        className="text-[10px] font-bold text-sky-300 hover:underline cursor-pointer"
+                      >
+                        Copy Mon to All Days
+                      </button>
+                    </div>
+
+                    {[
+                      { dow: 1, label: 'Monday' },
+                      { dow: 2, label: 'Tuesday' },
+                      { dow: 3, label: 'Wednesday' },
+                      { dow: 4, label: 'Thursday' },
+                      { dow: 5, label: 'Friday' },
+                    ].map(({ dow, label }) => {
+                      const currentVal = editingStaffModal.weeklySchedule[dow] || '08:00 - 16:00 (Office)';
+                      const isPreset = SHIFT_PRESET_CHOICES.includes(currentVal);
+                      const parsedHrs = parseShiftGrossHours(currentVal);
+                      return (
+                        <div key={dow} className="space-y-1">
+                          <div className="grid grid-cols-12 gap-2 items-center">
+                            <span className="col-span-3 font-bold text-slate-200">
+                              {label}{' '}
+                              <span className="text-[10px] font-mono text-slate-400">
+                                ({parsedHrs > 0 ? `${parsedHrs}h` : '0h'})
+                              </span>
+                            </span>
+                            <select
+                              value={isPreset ? currentVal : 'CUSTOM'}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setEditingStaffModal({
+                                  ...editingStaffModal,
+                                  weeklySchedule: {
+                                    ...editingStaffModal.weeklySchedule,
+                                    [dow]: val === 'CUSTOM' ? '08:00 - 15:30 (7.5h)' : val,
+                                  },
+                                });
+                              }}
+                              className="col-span-4 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"
+                            >
+                              {SHIFT_PRESET_CHOICES.map((p) => (
+                                <option key={p} value={p}>
+                                  {p}
+                                </option>
+                              ))}
+                              <option value="CUSTOM">Custom Hours...</option>
+                            </select>
+                            <input
+                              type="text"
+                              value={currentVal}
+                              onChange={(e) =>
+                                setEditingStaffModal({
+                                  ...editingStaffModal,
+                                  weeklySchedule: {
+                                    ...editingStaffModal.weeklySchedule,
+                                    [dow]: e.target.value,
+                                  },
+                                })
+                              }
+                              placeholder="e.g. 08:00 - 15:30 or 6h WFH"
+                              className="col-span-5 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setEditingStaffModal(null)}
+                      className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-lg bg-[#FF5B1F] hover:bg-[#e54d14] text-white font-extrabold cursor-pointer"
+                    >
+                      Save Roster Changes
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* SELF-SERVICE MODAL: LODGE AWAY / SPLIT DAY / RDO / LEAVE / OVERTIME */}
           {lodgeModalOpen && (() => {
             const previewSplit = lodgePrefill.planMode === 'split' ? buildSplitPlanFromPrefill(lodgePrefill) : null;
             const selectedModalStaff = staffList.find((s) => s.id === lodgePrefill.staffId);
             const maxDayHours = selectedModalStaff?.id === 'russell-mc' ? 5 : 8;
+            const previewHours = computeEntryHours(
+              selectedModalStaff || { defaultBreakMins: 30 },
+              lodgePrefill.status,
+              previewSplit,
+              lodgePrefill.breakMins,
+              lodgePrefill.overtimeHours
+            );
 
             return (
               <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
@@ -3265,10 +3923,10 @@
                       </div>
                       <div>
                         <h3 className="text-sm font-extrabold text-white">
-                          Lodge Away / Split Day / Leave (Dec 2026 – 2027)
+                          Lodge Away / Split Day / RDO / Overtime
                         </h3>
                         <p className="text-[11px] text-slate-400">
-                          Log full-day status or split your day between branch hours &amp; away hours
+                          Calculates net hours, break deductions &amp; overtime and advises managers
                         </p>
                       </div>
                     </div>
@@ -3289,6 +3947,8 @@
                         endDateIso: lodgePrefill.endDate || lodgePrefill.startDate,
                         newStatus: lodgePrefill.status,
                         note: lodgePrefill.note,
+                        breakMins: lodgePrefill.breakMins,
+                        overtimeHours: lodgePrefill.overtimeHours,
                         submittedBy: lodgePrefill.submittedBy,
                         splitPlan: splitObj,
                       });
@@ -3305,6 +3965,7 @@
                           setLodgePrefill({
                             ...lodgePrefill,
                             staffId: e.target.value,
+                            breakMins: nextStaff?.defaultBreakMins ?? 30,
                             onsiteArea:
                               nextStaff?.location === 'Port Hedland'
                                 ? 'Port Hedland (PHE)'
@@ -3372,7 +4033,7 @@
                               : 'text-slate-400 hover:text-white'
                           }`}
                         >
-                          Full Day Status
+                          Full Day / RDO / Shift
                         </button>
                         <button
                           type="button"
@@ -3391,7 +4052,7 @@
                     {lodgePrefill.planMode === 'full' ? (
                       <div>
                         <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
-                          Away / Shift Status *
+                          Status / Shift *
                         </label>
                         <div className="grid grid-cols-2 gap-2">
                           {[
@@ -3493,20 +4154,58 @@
                             ))}
                           </div>
                         </div>
-
-                        {previewSplit && (
-                          <div className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-[11px] text-slate-200 flex items-center justify-between">
-                            <span>
-                              <strong>{previewSplit.onsiteHours}h</strong> in <strong>{previewSplit.onsiteArea}</strong> (
-                              {previewSplit.onsiteWindow})
-                            </span>
-                            <span className="text-amber-300 font-bold">
-                              + {previewSplit.remainderHours}h {previewSplit.remainderStatus}
-                            </span>
-                          </div>
-                        )}
                       </div>
                     )}
+
+                    {/* Break Time & Overtime Inputs + Live Hour Calculation */}
+                    <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-900/90 border border-slate-800 p-3.5">
+                      <div>
+                        <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
+                          Break Time (mins)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={180}
+                          step={5}
+                          value={lodgePrefill.breakMins}
+                          onChange={(e) =>
+                            setLodgePrefill({
+                              ...lodgePrefill,
+                              breakMins: Math.max(0, parseInt(e.target.value || '0', 10)),
+                            })
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-mono text-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold uppercase tracking-wider text-amber-300 mb-1">
+                          Overtime Worked (hrs)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={16}
+                          step={0.5}
+                          value={lodgePrefill.overtimeHours}
+                          onChange={(e) =>
+                            setLodgePrefill({
+                              ...lodgePrefill,
+                              overtimeHours: Math.max(0, parseFloat(e.target.value || '0')),
+                            })
+                          }
+                          className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 font-mono text-white"
+                        />
+                      </div>
+
+                      <div className="col-span-2 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-200">
+                        <span>Gross: {previewHours.grossHours}h</span>
+                        <span>Break: -{previewHours.breakHours}h</span>
+                        <span>OT: +{previewHours.overtimeHours}h</span>
+                        <span className="text-sky-300 font-bold">Total Net: {previewHours.totalHours}h</span>
+                      </div>
+                    </div>
 
                     <div>
                       <label className="block font-bold uppercase tracking-wider text-slate-400 mb-1">
@@ -3516,7 +4215,7 @@
                         type="text"
                         value={lodgePrefill.note}
                         onChange={(e) => setLodgePrefill({ ...lodgePrefill, note: e.target.value })}
-                        placeholder="e.g. Morning in Perth office, afternoon on road to Kwinana..."
+                        placeholder="e.g. Friday RDO, site visit, or 2h afternoon overtime..."
                         className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
                       />
                     </div>
