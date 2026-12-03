@@ -48,34 +48,69 @@
     const DEFAULT_TEAMS_WEBHOOK_URL =
       'https://default42fee320110d4b64829e2bc1825fff.e4.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/a163f49571954551a79fd51b38cc7a78/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=VPOwkcrh9hqIeaLHLj3RM-EoY25xvzQYYGzl8jDUVCM';
 
+    function safeSessionGet(key) {
+      try { return sessionStorage.getItem(key); } catch (e) { return null; }
+    }
+    function safeSessionSet(key, val) {
+      try { sessionStorage.setItem(key, val); } catch (e) {}
+    }
+    function safeSessionRemove(key) {
+      try { sessionStorage.removeItem(key); } catch (e) {}
+    }
+    function safeLocalGet(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function safeLocalSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+
     async function verifyRosterPassword(input) {
-      const normalized = String(input || '').trim();
-      const expected = atob(ACCESS_CODE_B64);
-      if (window.crypto && window.crypto.subtle) {
-        const enc = new TextEncoder();
-        const [a, b] = await Promise.all([
-          window.crypto.subtle.digest('SHA-256', enc.encode(normalized)),
-          window.crypto.subtle.digest('SHA-256', enc.encode(expected)),
-        ]);
-        const ha = new Uint8Array(a);
-        const hb = new Uint8Array(b);
-        if (ha.length !== hb.length) return false;
-        let diff = 0;
-        for (let i = 0; i < ha.length; i++) diff |= ha[i] ^ hb[i];
-        return diff === 0;
+      const normalized = String(input || '').replace(/\s+/g, '');
+      const expected = atob(ACCESS_CODE_B64).trim();
+      if (normalized === expected) return true;
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const enc = new TextEncoder();
+          const [a, b] = await Promise.all([
+            window.crypto.subtle.digest('SHA-256', enc.encode(normalized)),
+            window.crypto.subtle.digest('SHA-256', enc.encode(expected)),
+          ]);
+          const ha = new Uint8Array(a);
+          const hb = new Uint8Array(b);
+          if (ha.length !== hb.length) return false;
+          let diff = 0;
+          for (let i = 0; i < ha.length; i++) diff |= ha[i] ^ hb[i];
+          return diff === 0;
+        }
+      } catch (e) {
+        return normalized === expected;
       }
       return normalized === expected;
     }
 
     const STORAGE_KEYS = {
-      STAFF: 'ce_roster_2027_staff_v5',
+      STAFF: 'ce_roster_2027_staff_v6',
+      STAFF_LEGACY_V5: 'ce_roster_2027_staff_v5',
       ROLES: 'ce_roster_2027_roles_v5',
       OVERRIDES: 'ce_roster_2027_overrides_v5',
-      RULES: 'ce_roster_2027_rules_v5',
+      RULES: 'ce_roster_2027_rules_v6',
+      RULES_LEGACY_V5: 'ce_roster_2027_rules_v5',
       SNAPSHOTS: 'ce_roster_2027_snapshots_v5',
       AUDIT: 'ce_roster_2027_audit_v5',
       NOTIFS: 'ce_roster_2027_notifs_v5',
       WEBHOOK: 'ce_roster_2027_teams_webhook_v5',
+    };
+
+    const DEFAULT_MIN_RULES = {
+      minWarehouse: 1,
+      minOffice: 1,
+      minPortHedland: 1,
+      warehouseStart: '07:00',
+      warehouseEnd: '15:00',
+      officeStart: '08:00',
+      officeEnd: '16:00',
+      pheStart: '08:00',
+      pheEnd: '16:00',
     };
 
     // ========================================================================
@@ -327,6 +362,8 @@
       '08:00 - 16:00 (Port Hedland)',
       '08:00 - 13:00 (5hr)',
       '11:00 - 16:00 (5hr)',
+      '08:00 - 10:00 Office / 10:00 - 16:00 On Road',
+      '08:00 - 13:00 On Road / 13:00 - 16:00 Office',
       'Working From Home',
       'RDO',
     ];
@@ -389,14 +426,14 @@
         role: 'Product Support Representative',
         section: 'Office',
         location: 'Perth',
-        defaultShift: '08:00 - 16:00 (Office)',
+        defaultShift: 'Mon–Thu 08:00-10:00 Office / On Road • Fri 08:00-13:00 Road / 13:00-16:00 Office',
         defaultBreakMins: 30,
         weeklySchedule: {
-          1: '08:00 - 16:00 (Office)',
-          2: '08:00 - 16:00 (Office)',
-          3: '08:00 - 16:00 (Office)',
-          4: '08:00 - 16:00 (Office)',
-          5: '08:00 - 16:00 (Office)',
+          1: '08:00 - 10:00 Office / 10:00 - 16:00 On Road',
+          2: '08:00 - 10:00 Office / 10:00 - 16:00 On Road',
+          3: '08:00 - 10:00 Office / 10:00 - 16:00 On Road',
+          4: '08:00 - 10:00 Office / 10:00 - 16:00 On Road',
+          5: '08:00 - 13:00 On Road / 13:00 - 16:00 Office',
         },
         isManager: false,
       },
@@ -727,18 +764,102 @@
 
     const ALL_WORK_WEEKS = generateWorkWeeks(ALL_ROSTER_DAYS);
 
+    function timeToMins(timeStr, fallbackMins = 480) {
+      if (!timeStr || typeof timeStr !== 'string') return fallbackMins;
+      const m = timeStr.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return fallbackMins;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function minsToTime(totalMins) {
+      const clamped = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+      const h = Math.floor(clamped / 60);
+      const m = clamped % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function parseTimeRangeToMins(str) {
+      if (!str || typeof str !== 'string') return null;
+      const match = str.match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/);
+      if (!match) return null;
+      const startMins = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      let endMins = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
+      if (endMins <= startMins) endMins += 24 * 60;
+      return [startMins, endMins];
+    }
+
+    function detectOnsiteAreaLabel(text, staff) {
+      const lower = String(text || '').toLowerCase();
+      if (lower.includes('warehouse') || /\bwh\b/.test(lower)) return 'Warehouse (PER)';
+      if (lower.includes('port hedland') || /\bphe\b/.test(lower)) return 'Port Hedland (PHE)';
+      if (lower.includes('office') || /\bper\b/.test(lower)) return 'Office (PER)';
+      if (staff?.location === 'Port Hedland') return 'Port Hedland (PHE)';
+      return staff?.section === 'Warehouse' ? 'Warehouse (PER)' : 'Office (PER)';
+    }
+
+    function detectAwayLabel(text) {
+      const lower = String(text || '').toLowerCase();
+      if (lower.includes('on road') || lower.includes('road')) return 'On Road';
+      if (lower.includes('working from home') || lower.includes('wfh')) return 'Working From Home';
+      if (lower.includes('sick')) return 'Sick';
+      if (lower.includes('leave')) return 'Leave';
+      if (lower.includes('rdo')) return 'RDO';
+      return null;
+    }
+
+    function parseSplitScheduleString(status, staff) {
+      if (!status || typeof status !== 'string') return null;
+      if (!status.includes('/') && !status.includes('+')) return null;
+      const parts = status.split(/\s*[\/+]\s*/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length < 2) return null;
+
+      let onsitePart = null;
+      let awayPart = null;
+      let onsiteIndex = -1;
+      let awayIndex = -1;
+
+      parts.forEach((part, idx) => {
+        const away = detectAwayLabel(part);
+        const range = parseTimeRangeToMins(part);
+        if (away && !awayPart) {
+          awayPart = { label: away, range, raw: part };
+          awayIndex = idx;
+        } else if (!away && range && !onsitePart) {
+          onsitePart = { area: detectOnsiteAreaLabel(part, staff), range, raw: part };
+          onsiteIndex = idx;
+        }
+      });
+
+      if (!onsitePart || !awayPart) return null;
+      const onsiteHours = Number(((onsitePart.range[1] - onsitePart.range[0]) / 60).toFixed(2));
+      const remainderHours = awayPart.range
+        ? Number(((awayPart.range[1] - awayPart.range[0]) / 60).toFixed(2))
+        : Math.max(0, Number(((staff?.id === 'russell-mc' ? 5 : 8) - onsiteHours).toFixed(2)));
+
+      return {
+        enabled: true,
+        onsiteArea: onsitePart.area,
+        onsiteHours,
+        onsiteWindow: `${minsToTime(onsitePart.range[0])} - ${minsToTime(onsitePart.range[1])}`,
+        remainderHours,
+        remainderWindow: awayPart.range
+          ? `${minsToTime(awayPart.range[0])} - ${minsToTime(awayPart.range[1])}`
+          : '',
+        remainderStatus: awayPart.label,
+        onsiteFirst: onsiteIndex < awayIndex,
+        standardDayHours: Number((onsiteHours + remainderHours).toFixed(2)),
+      };
+    }
+
     function parseShiftGrossHours(status) {
       if (!status) return 0;
-      const match = status.match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
-      if (match) {
-        const sh = parseInt(match[1], 10);
-        const sm = parseInt(match[2], 10);
-        const eh = parseInt(match[3], 10);
-        const em = parseInt(match[4], 10);
-        let startMins = sh * 60 + sm;
-        let endMins = eh * 60 + em;
-        if (endMins <= startMins) endMins += 24 * 60;
-        return Number(((endMins - startMins) / 60).toFixed(2));
+      const parsedSplit = parseSplitScheduleString(status, null);
+      if (parsedSplit) {
+        return Number((parsedSplit.onsiteHours + parsedSplit.remainderHours).toFixed(2));
+      }
+      const range = parseTimeRangeToMins(status);
+      if (range) {
+        return Number(((range[1] - range[0]) / 60).toFixed(2));
       }
       const explicitHrs = status.match(/(\d+(?:\.\d+)?)\s*(?:hr|hrs|hour|hours|h)\b/i);
       if (explicitHrs) {
@@ -750,6 +871,7 @@
 
     function isOnsiteShiftString(status) {
       if (!status) return false;
+      if (parseSplitScheduleString(status, null)) return false;
       if (
         status === '06:30 - 14:30 (Warehouse)' ||
         status === '07:00 - 15:00 (Warehouse)' ||
@@ -774,12 +896,13 @@
       ) {
         return false;
       }
-      return /\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/.test(status);
+      return /\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}/.test(status);
     }
 
     function isWorkingStatusString(status) {
       if (!status) return false;
       if (isOnsiteShiftString(status)) return true;
+      if (parseSplitScheduleString(status, null)) return true;
       const lower = status.toLowerCase();
       if (
         lower === 'weekend' ||
@@ -854,7 +977,7 @@
       if (overrides && overrides[key]) {
         const ov = overrides[key];
         const status = ov.status;
-        const splitPlan = ov.splitPlan || null;
+        const splitPlan = ov.splitPlan || parseSplitScheduleString(status, staff);
         const breakMins =
           typeof ov.breakMins === 'number'
             ? ov.breakMins
@@ -874,15 +997,16 @@
         };
       }
       const defaultStatus = getDefaultStaffShiftForDay(staff, dateObj);
+      const defaultSplit = parseSplitScheduleString(defaultStatus, staff);
       const breakMins = getDefaultBreakMinsForShift(staff, defaultStatus);
-      const hours = computeEntryHours(staff, defaultStatus, null, breakMins, 0);
+      const hours = computeEntryHours(staff, defaultStatus, defaultSplit, breakMins, 0);
       return {
         status: defaultStatus,
         note: dateObj.holidayName ? dateObj.holidayName : '',
         updatedBy: 'System Default',
         updatedAt: '',
         isOverride: false,
-        splitPlan: null,
+        splitPlan: defaultSplit,
         breakMins,
         overtimeHours: 0,
         hours,
@@ -891,8 +1015,14 @@
 
     function getStatusMeta(status, splitPlan = null) {
       if (splitPlan && splitPlan.enabled) {
+        const areaShort = splitPlan.onsiteArea.split(' ')[0];
+        const onsiteWin = (splitPlan.onsiteWindow || '').replace(/\s+/g, '');
+        const remShort = splitPlan.remainderStatus === 'On Road' ? 'Road' : splitPlan.remainderStatus;
+        const shortLabel = splitPlan.onsiteFirst === false
+          ? `${splitPlan.remainderWindow ? splitPlan.remainderWindow.replace(/\s+/g, '') + ' ' : ''}${remShort} / ${onsiteWin} ${areaShort}`
+          : `${onsiteWin || `${splitPlan.onsiteHours}h`} ${areaShort} / ${remShort}`;
         return {
-          shortLabel: `Split: ${splitPlan.onsiteHours}h ${splitPlan.onsiteArea.split(' ')[0]} / ${splitPlan.remainderStatus}`,
+          shortLabel,
           category: 'split_shift',
           badgeClass:
             'bg-gradient-to-r from-sky-500/20 to-amber-500/25 text-amber-200 border border-amber-400/50 hover:from-sky-500/30 hover:to-amber-500/35',
@@ -935,7 +1065,87 @@
       };
     }
 
+    function evaluateAreaHourlyCoverage(intervals, windowStartStr, windowEndStr, minRequired) {
+      const startMins = timeToMins(windowStartStr, 480);
+      const rawEndMins = timeToMins(windowEndStr, 960);
+      const endMins = rawEndMins > startMins ? rawEndMins : startMins + 480;
+      const step = 30;
+      const subSlots = [];
+
+      for (let t = startMins; t < endMins; t += step) {
+        const slotEnd = Math.min(t + step, endMins);
+        let count = 0;
+        for (const iv of intervals) {
+          if (iv.start <= t && iv.end >= slotEnd) {
+            count += 1;
+          }
+        }
+        subSlots.push({
+          start: t,
+          end: slotEnd,
+          count,
+          breach: minRequired > 0 && count < minRequired,
+        });
+      }
+
+      const counts = subSlots.map((s) => s.count);
+      const minHourlyCount = counts.length > 0 ? Math.min(...counts) : 0;
+      const maxHourlyCount = counts.length > 0 ? Math.max(...counts) : 0;
+      const breach = minRequired > 0 && subSlots.some((s) => s.breach);
+
+      // Merge contiguous breaching 30-min sub-slots into readable time gap ranges
+      const gapRanges = [];
+      let curGapStart = null;
+      let curGapEnd = null;
+      for (const s of subSlots) {
+        if (s.breach) {
+          if (curGapStart === null) curGapStart = s.start;
+          curGapEnd = s.end;
+        } else if (curGapStart !== null) {
+          gapRanges.push(`${minsToTime(curGapStart)}-${minsToTime(curGapEnd)}`);
+          curGapStart = null;
+          curGapEnd = null;
+        }
+      }
+      if (curGapStart !== null) {
+        gapRanges.push(`${minsToTime(curGapStart)}-${minsToTime(curGapEnd)}`);
+      }
+
+      // Build 1-hour buckets for visual hourly coverage strip
+      const hourlyBuckets = [];
+      for (let h = startMins; h < endMins; h += 60) {
+        const hEnd = Math.min(h + 60, endMins);
+        const bucketSubs = subSlots.filter((s) => s.start >= h && s.end <= hEnd);
+        const bucketMin = bucketSubs.length > 0 ? Math.min(...bucketSubs.map((s) => s.count)) : 0;
+        const bucketMax = bucketSubs.length > 0 ? Math.max(...bucketSubs.map((s) => s.count)) : 0;
+        hourlyBuckets.push({
+          start: h,
+          end: hEnd,
+          label: `${minsToTime(h)}-${minsToTime(hEnd)}`,
+          shortHour: minsToTime(h).slice(0, 2),
+          minCount: bucketMin,
+          maxCount: bucketMax,
+          breach: minRequired > 0 && bucketMin < minRequired,
+        });
+      }
+
+      return {
+        windowLabel: `${minsToTime(startMins)}-${minsToTime(endMins)}`,
+        minHourlyCount,
+        maxHourlyCount,
+        totalStaffCount: intervals.length,
+        breach,
+        gapRanges,
+        hourlyBuckets,
+      };
+    }
+
     function evaluateDayCoverage(dateObj, staffList, overrides, minRules) {
+      const rules = { ...DEFAULT_MIN_RULES, ...(minRules || {}) };
+      const warehouseIntervals = [];
+      const officeIntervals = [];
+      const portHedlandIntervals = [];
+
       let warehouseCount = 0;
       let warehousePartialList = [];
       let officeFullCount = 0;
@@ -967,17 +1177,25 @@
         });
 
         if (split) {
+          const onsiteRange = parseTimeRangeToMins(split.onsiteWindow);
           if (split.onsiteArea === 'Warehouse (PER)') {
             warehouseCount += 1;
             warehousePartialList.push({ name: staff.name });
+            if (onsiteRange) warehouseIntervals.push({ staffId: staff.id, name: staff.name, start: onsiteRange[0], end: onsiteRange[1] });
           } else if (split.onsiteArea === 'Office (PER)') {
             officePartialSplitList.push({ name: staff.name });
+            if (onsiteRange) officeIntervals.push({ staffId: staff.id, name: staff.name, start: onsiteRange[0], end: onsiteRange[1] });
           } else if (split.onsiteArea === 'Port Hedland (PHE)') {
             portHedlandCount += 1;
             portHedlandPartialList.push({ name: staff.name });
+            if (onsiteRange) portHedlandIntervals.push({ staffId: staff.id, name: staff.name, start: onsiteRange[0], end: onsiteRange[1] });
           }
 
-          const splitSummaryNote = `${split.onsiteHours}h ${split.onsiteArea.split(' ')[0]} (${split.onsiteWindow}), then ${split.remainderHours}h ${split.remainderStatus}${entry.note ? ` — ${entry.note}` : ''}`;
+          const roadWin = split.remainderWindow ? ` (${split.remainderWindow})` : '';
+          const splitSummaryNote = split.onsiteFirst === false
+            ? `${split.remainderHours}h ${split.remainderStatus}${roadWin}, then ${split.onsiteHours}h ${split.onsiteArea.split(' ')[0]} (${split.onsiteWindow})${entry.note ? ` — ${entry.note}` : ''}`
+            : `${split.onsiteHours}h ${split.onsiteArea.split(' ')[0]} (${split.onsiteWindow}), then ${split.remainderHours}h ${split.remainderStatus}${roadWin}${entry.note ? ` — ${entry.note}` : ''}`;
+
           if (split.remainderStatus === 'On Road' || split.remainderStatus === 'Working From Home') {
             awayOrRoadList.push({
               name: staff.name,
@@ -998,21 +1216,30 @@
           continue;
         }
 
+        const shiftRange = parseTimeRangeToMins(status);
         if (status === '06:30 - 14:30 (Warehouse)' || status === '07:00 - 15:00 (Warehouse)') {
           warehouseCount += 1;
+          if (shiftRange) warehouseIntervals.push({ staffId: staff.id, name: staff.name, start: shiftRange[0], end: shiftRange[1] });
         } else if (status === '08:00 - 16:00 (Office)') {
           officeFullCount += 1;
+          if (shiftRange) officeIntervals.push({ staffId: staff.id, name: staff.name, start: shiftRange[0], end: shiftRange[1] });
         } else if (status === '08:00 - 16:00 (Port Hedland)') {
           portHedlandCount += 1;
+          if (shiftRange) portHedlandIntervals.push({ staffId: staff.id, name: staff.name, start: shiftRange[0], end: shiftRange[1] });
         } else if (status === '08:00 - 13:00 (5hr)' || status === '11:00 - 16:00 (5hr)') {
           officeFiveHrShifts.push({ name: staff.name, shift: status });
+          if (shiftRange) officeIntervals.push({ staffId: staff.id, name: staff.name, start: shiftRange[0], end: shiftRange[1] });
         } else if (isOnsiteShiftString(status)) {
-          if (loc === 'Port Hedland') {
+          const areaLabel = detectOnsiteAreaLabel(status, staff);
+          if (areaLabel === 'Port Hedland (PHE)') {
             portHedlandCount += 1;
-          } else if (staff.section === 'Warehouse') {
+            if (shiftRange) portHedlandIntervals.push({ staffId: staff.id, name: staff.name, start: shiftRange[0], end: shiftRange[1] });
+          } else if (areaLabel === 'Warehouse (PER)') {
             warehouseCount += 1;
+            if (shiftRange) warehouseIntervals.push({ staffId: staff.id, name: staff.name, start: shiftRange[0], end: shiftRange[1] });
           } else {
             officeFiveHrShifts.push({ name: staff.name, shift: status });
+            if (shiftRange) officeIntervals.push({ staffId: staff.id, name: staff.name, start: shiftRange[0], end: shiftRange[1] });
           }
         } else if (
           status === 'On Road' ||
@@ -1044,10 +1271,35 @@
       const portHedlandPartialOnly = portHedlandCount > 0 && portHedlandCount === portHedlandPartialList.length;
 
       const isWorkday = !dateObj.isWeekend && !dateObj.holidayName;
-      const warehouseBreach = isWorkday && warehouseCount < minRules.minWarehouse;
-      const officeBreach = isWorkday && officeCount < minRules.minOffice;
-      const portHedlandBreach = isWorkday && portHedlandCount < minRules.minPortHedland;
+
+      const warehouseHourly = evaluateAreaHourlyCoverage(
+        warehouseIntervals,
+        rules.warehouseStart,
+        rules.warehouseEnd,
+        rules.minWarehouse
+      );
+      const officeHourly = evaluateAreaHourlyCoverage(
+        officeIntervals,
+        rules.officeStart,
+        rules.officeEnd,
+        rules.minOffice
+      );
+      const portHedlandHourly = evaluateAreaHourlyCoverage(
+        portHedlandIntervals,
+        rules.pheStart,
+        rules.pheEnd,
+        rules.minPortHedland
+      );
+
+      const warehouseBreach = isWorkday && warehouseHourly.breach;
+      const officeBreach = isWorkday && officeHourly.breach;
+      const portHedlandBreach = isWorkday && portHedlandHourly.breach;
       const hasBreach = warehouseBreach || officeBreach || portHedlandBreach;
+
+      const breachDetails = [];
+      if (warehouseBreach) breachDetails.push(`WH PER gap: ${warehouseHourly.gapRanges.join(', ')}`);
+      if (officeBreach) breachDetails.push(`Office PER gap: ${officeHourly.gapRanges.join(', ')}`);
+      if (portHedlandBreach) breachDetails.push(`PHE gap: ${portHedlandHourly.gapRanges.join(', ')}`);
 
       return {
         dateIso: dateObj.iso,
@@ -1056,18 +1308,28 @@
         isWeekend: dateObj.isWeekend,
         holidayName: dateObj.holidayName,
         warehouseCount,
+        warehouseMinHourly: warehouseHourly.minHourlyCount,
+        warehouseMaxHourly: warehouseHourly.maxHourlyCount,
+        warehouseHourly,
         warehousePartialOnly,
         officeCount,
+        officeMinHourly: officeHourly.minHourlyCount,
+        officeMaxHourly: officeHourly.maxHourlyCount,
+        officeHourly,
         officeFullCount,
         officeFiveHrShifts,
         officePartialSplitList,
         officePartialOnly,
         portHedlandCount,
+        portHedlandMinHourly: portHedlandHourly.minHourlyCount,
+        portHedlandMaxHourly: portHedlandHourly.maxHourlyCount,
+        portHedlandHourly,
         portHedlandPartialOnly,
         warehouseBreach,
         officeBreach,
         portHedlandBreach,
         hasBreach,
+        breachDetails,
         awayOrRoadList,
         leaveList,
         staffBreakdown,
@@ -1089,6 +1351,7 @@
 
     function PasswordGate({ onUnlock }) {
       const [passwordInput, setPasswordInput] = useState('');
+      const [showCode, setShowCode] = useState(false);
       const [errorMsg, setErrorMsg] = useState('');
       const [checking, setChecking] = useState(false);
 
@@ -1096,13 +1359,18 @@
         e.preventDefault();
         setChecking(true);
         setErrorMsg('');
-        const ok = await verifyRosterPassword(passwordInput);
-        setChecking(false);
-        if (ok) {
-          sessionStorage.setItem(AUTH_SESSION_KEY, '1');
-          onUnlock();
-        } else {
-          setErrorMsg('Incorrect access code. Please try again.');
+        try {
+          const ok = await verifyRosterPassword(passwordInput);
+          setChecking(false);
+          if (ok) {
+            safeSessionSet(AUTH_SESSION_KEY, '1');
+            onUnlock();
+          } else {
+            setErrorMsg('Incorrect access code. Please try again.');
+          }
+        } catch (err) {
+          setChecking(false);
+          setErrorMsg('Could not verify access code. Please try again.');
         }
       };
 
@@ -1134,15 +1402,23 @@
                     <Icon name="lock" className="w-4 h-4 text-[#FF5B1F]" />
                   </span>
                   <input
-                    type="password"
+                    type={showCode ? 'text' : 'password'}
                     inputMode="numeric"
+                    autoComplete="one-time-code"
                     autoFocus
                     required
                     value={passwordInput}
                     onChange={(e) => setPasswordInput(e.target.value)}
                     placeholder="Enter passcode..."
-                    className="w-full bg-[#071231] border border-[#1E336E] rounded-xl pl-10 pr-4 py-3 text-sm font-mono tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5B1F]"
+                    className="w-full bg-[#071231] border border-[#1E336E] rounded-xl pl-10 pr-16 py-3 text-sm font-mono tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5B1F]"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowCode((prev) => !prev)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    {showCode ? 'Hide' : 'Show'}
+                  </button>
                 </div>
               </div>
 
@@ -1171,17 +1447,29 @@
     // ========================================================================
 
     function RosterApp({ onLock }) {
-      const [staffList, setStaffList] = useState(() => loadSavedJson(STORAGE_KEYS.STAFF, INITIAL_STAFF));
+      const [staffList, setStaffList] = useState(() => {
+        const savedV6 = loadSavedJson(STORAGE_KEYS.STAFF, null);
+        if (savedV6 && Array.isArray(savedV6)) return savedV6;
+        const legacyV5 = loadSavedJson(STORAGE_KEYS.STAFF_LEGACY_V5, null);
+        if (legacyV5 && Array.isArray(legacyV5)) {
+          const freshTaylor = INITIAL_STAFF.find((s) => s.id === 'taylor-hicks');
+          return legacyV5.map((s) => (s.id === 'taylor-hicks' && freshTaylor ? { ...s, defaultShift: freshTaylor.defaultShift, weeklySchedule: { ...freshTaylor.weeklySchedule } } : s));
+        }
+        return INITIAL_STAFF;
+      });
       const [roleOptions, setRoleOptions] = useState(() => loadSavedJson(STORAGE_KEYS.ROLES, DEFAULT_ROLE_OPTIONS));
       const [overrides, setOverrides] = useState(() => loadSavedJson(STORAGE_KEYS.OVERRIDES, {}));
-      const [minRules, setMinRules] = useState(() =>
-        loadSavedJson(STORAGE_KEYS.RULES, { minWarehouse: 1, minOffice: 1, minPortHedland: 1 })
-      );
+      const [minRules, setMinRules] = useState(() => {
+        const savedV6 = loadSavedJson(STORAGE_KEYS.RULES, null);
+        if (savedV6) return { ...DEFAULT_MIN_RULES, ...savedV6 };
+        const legacyV5 = loadSavedJson(STORAGE_KEYS.RULES_LEGACY_V5, null);
+        return legacyV5 ? { ...DEFAULT_MIN_RULES, ...legacyV5 } : DEFAULT_MIN_RULES;
+      });
       const [dailySnapshots, setDailySnapshots] = useState(() => loadSavedJson(STORAGE_KEYS.SNAPSHOTS, {}));
       const [auditLogs, setAuditLogs] = useState(() => loadSavedJson(STORAGE_KEYS.AUDIT, []));
       const [notifications, setNotifications] = useState(() => loadSavedJson(STORAGE_KEYS.NOTIFS, []));
       const [webhookUrl, setWebhookUrl] = useState(() => {
-        const saved = localStorage.getItem(STORAGE_KEYS.WEBHOOK);
+        const saved = safeLocalGet(STORAGE_KEYS.WEBHOOK);
         return saved && saved.trim() ? saved.trim() : DEFAULT_TEAMS_WEBHOOK_URL;
       });
       const [toastBanner, setToastBanner] = useState(null);
@@ -1238,14 +1526,14 @@
         isManager: false,
       });
 
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.STAFF, JSON.stringify(staffList)); }, [staffList]);
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.ROLES, JSON.stringify(roleOptions)); }, [roleOptions]);
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.OVERRIDES, JSON.stringify(overrides)); }, [overrides]);
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(minRules)); }, [minRules]);
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.SNAPSHOTS, JSON.stringify(dailySnapshots)); }, [dailySnapshots]);
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.AUDIT, JSON.stringify(auditLogs)); }, [auditLogs]);
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.NOTIFS, JSON.stringify(notifications)); }, [notifications]);
-      useEffect(() => { localStorage.setItem(STORAGE_KEYS.WEBHOOK, webhookUrl); }, [webhookUrl]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.STAFF, JSON.stringify(staffList)); }, [staffList]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.ROLES, JSON.stringify(roleOptions)); }, [roleOptions]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.OVERRIDES, JSON.stringify(overrides)); }, [overrides]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.RULES, JSON.stringify(minRules)); }, [minRules]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.SNAPSHOTS, JSON.stringify(dailySnapshots)); }, [dailySnapshots]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.AUDIT, JSON.stringify(auditLogs)); }, [auditLogs]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.NOTIFS, JSON.stringify(notifications)); }, [notifications]);
+      useEffect(() => { safeLocalSet(STORAGE_KEYS.WEBHOOK, webhookUrl); }, [webhookUrl]);
 
       const registerRoleIfNew = (roleTitle) => {
         const clean = String(roleTitle || '').trim();
@@ -1458,7 +1746,8 @@
             version: existingVersion + 1,
           };
           if (updatedCov.hasBreach) {
-            breachDatesTriggered.push(d.displayDate);
+            const gapInfo = updatedCov.breachDetails?.length ? ` (${updatedCov.breachDetails.join('; ')})` : '';
+            breachDatesTriggered.push(`${d.displayDate}${gapInfo}`);
           }
         }
         setDailySnapshots(nextSnapshots);
@@ -1869,7 +2158,7 @@
                     </span>
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Cutting Edges Equipment Parts Pty Ltd • Min Coverage: 1 WH + 1 PER Office + 1 Port Hedland
+                    Cutting Edges Equipment Parts Pty Ltd • Hourly Min Coverage: ≥{minRules.minWarehouse} WH ({minRules.warehouseStart}–{minRules.warehouseEnd}) + ≥{minRules.minOffice} PER Office ({minRules.officeStart}–{minRules.officeEnd}) + ≥{minRules.minPortHedland} PHE ({minRules.pheStart}–{minRules.pheEnd})
                   </p>
                 </div>
               </div>
@@ -1981,7 +2270,7 @@
                   <span className="text-xs text-slate-300">/ {yearStats.totalWorkdays} workdays</span>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-300">
-                  Meets ≥{minRules.minWarehouse} WH + ≥{minRules.minOffice} PER + ≥{minRules.minPortHedland} PHE
+                  Every work hour meets ≥{minRules.minWarehouse} WH + ≥{minRules.minOffice} PER + ≥{minRules.minPortHedland} PHE
                 </p>
               </div>
 
@@ -2013,7 +2302,7 @@
                   >
                     {yearStats.breachDays}
                   </span>
-                  <span className="text-xs text-slate-300">days below minimum</span>
+                  <span className="text-xs text-slate-300">days with hourly gap</span>
                 </div>
                 <p className="mt-1 text-[11px] text-[#FF5B1F] font-semibold">
                   {onlyBreaches ? 'Showing breach days only (click to reset)' : 'Click to filter breach days'}
@@ -2552,12 +2841,17 @@
 
                       <tfoot>
                         <tr className="bg-[#050D24] border-t-2 border-[#FF5B1F]">
-                          <td className="sticky left-0 z-20 bg-[#050D24] px-4 py-3.5 border-r border-[#1E336E]">
+                          <td className="sticky left-0 z-20 bg-[#050D24] px-4 py-3.5 border-r border-[#1E336E] align-top">
                             <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF5B1F]">
-                              Daily Branch Coverage Check
+                              Hourly Branch Coverage Check
                             </div>
-                            <div className="text-[11px] text-slate-300 mt-0.5">
-                              Req: ≥{minRules.minWarehouse} WH + ≥{minRules.minOffice} PER + ≥{minRules.minPortHedland} PHE
+                            <div className="text-[11px] text-slate-300 mt-1 space-y-0.5">
+                              <div>WH (PER): ≥{minRules.minWarehouse}/hr ({minRules.warehouseStart}–{minRules.warehouseEnd})</div>
+                              <div>Office (PER): ≥{minRules.minOffice}/hr ({minRules.officeStart}–{minRules.officeEnd})</div>
+                              <div>PHE: ≥{minRules.minPortHedland}/hr ({minRules.pheStart}–{minRules.pheEnd})</div>
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-1.5">
+                              Hover hour bars for per-hour headcount
                             </div>
                           </td>
 
@@ -2576,6 +2870,30 @@
                               );
                             }
 
+                            const areaRows = [
+                              {
+                                key: 'wh',
+                                label: 'WH (PER)',
+                                req: minRules.minWarehouse,
+                                breach: cov.warehouseBreach,
+                                hourly: cov.warehouseHourly,
+                              },
+                              {
+                                key: 'off',
+                                label: 'Office (PER)',
+                                req: minRules.minOffice,
+                                breach: cov.officeBreach,
+                                hourly: cov.officeHourly,
+                              },
+                              {
+                                key: 'phe',
+                                label: 'Port Hedland',
+                                req: minRules.minPortHedland,
+                                breach: cov.portHedlandBreach,
+                                hourly: cov.portHedlandHourly,
+                              },
+                            ];
+
                             return (
                               <td
                                 key={d.iso}
@@ -2583,58 +2901,51 @@
                                   cov.hasBreach ? 'bg-rose-950/60' : 'bg-emerald-950/20'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-1 mb-1.5 flex-wrap">
+                                <div className="flex items-center justify-between gap-1 mb-2 flex-wrap">
                                   {cov.hasBreach ? (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-500 text-white">
                                       <Icon name="alert" className="w-3 h-3" />
-                                      UNDER MIN
+                                      HOURLY GAP
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                                       <Icon name="checkCircle" className="w-3 h-3" />
-                                      OK
-                                    </span>
-                                  )}
-                                  {(cov.officePartialOnly ||
-                                    cov.warehousePartialOnly ||
-                                    cov.portHedlandPartialOnly) && (
-                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/40">
-                                      PART-DAY COVER
+                                      ALL HRS OK
                                     </span>
                                   )}
                                 </div>
 
-                                <div className="space-y-1 text-[11px] font-mono">
-                                  <div
-                                    className={`flex justify-between ${
-                                      cov.warehouseBreach ? 'text-rose-300 font-bold' : 'text-slate-300'
-                                    }`}
-                                  >
-                                    <span>WH (PER):</span>
-                                    <span>
-                                      {cov.warehouseCount}/{minRules.minWarehouse}
-                                    </span>
-                                  </div>
-                                  <div
-                                    className={`flex justify-between ${
-                                      cov.officeBreach ? 'text-rose-300 font-bold' : 'text-slate-300'
-                                    }`}
-                                  >
-                                    <span>Office (PER):</span>
-                                    <span>
-                                      {cov.officeCount}/{minRules.minOffice}
-                                    </span>
-                                  </div>
-                                  <div
-                                    className={`flex justify-between ${
-                                      cov.portHedlandBreach ? 'text-rose-300 font-bold' : 'text-slate-300'
-                                    }`}
-                                  >
-                                    <span>Port Hedland:</span>
-                                    <span>
-                                      {cov.portHedlandCount}/{minRules.minPortHedland}
-                                    </span>
-                                  </div>
+                                <div className="space-y-2 text-[11px] font-mono">
+                                  {areaRows.map((ar) => (
+                                    <div key={ar.key} className="space-y-0.5">
+                                      <div
+                                        className={`flex justify-between items-center ${
+                                          ar.breach ? 'text-rose-300 font-bold' : 'text-slate-300'
+                                        }`}
+                                      >
+                                        <span>{ar.label}:</span>
+                                        <span>
+                                          min {ar.hourly.minHourlyCount}/{ar.req}
+                                        </span>
+                                      </div>
+                                      <div className="flex gap-0.5" title={`${ar.label} (${ar.hourly.windowLabel})`}>
+                                        {ar.hourly.hourlyBuckets.map((bk) => (
+                                          <div
+                                            key={bk.label}
+                                            title={`${ar.label} ${bk.label}: ${bk.minCount}${bk.maxCount !== bk.minCount ? `–${bk.maxCount}` : ''} staff (min ${ar.req})`}
+                                            className={`h-1.5 flex-1 rounded-sm ${
+                                              bk.breach ? 'bg-rose-500' : 'bg-emerald-500/75'
+                                            }`}
+                                          />
+                                        ))}
+                                      </div>
+                                      {ar.breach && ar.hourly.gapRanges.length > 0 && (
+                                        <div className="text-[10px] text-rose-300 font-sans font-semibold leading-tight">
+                                          Gap: {ar.hourly.gapRanges.join(', ')}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
                                 </div>
 
                                 {cov.awayOrRoadList.length > 0 && (
@@ -2726,22 +3037,26 @@
                               <div className="flex justify-between">
                                 <span className="text-slate-400">WH (PER):</span>
                                 <span className={cov.warehouseBreach ? 'text-rose-400 font-bold' : 'text-emerald-300'}>
-                                  {cov.warehouseCount}
+                                  min {cov.warehouseMinHourly}/hr
                                 </span>
                               </div>
                               <div className="flex justify-between">
                                 <span className="text-slate-400">Office (PER):</span>
                                 <span className={cov.officeBreach ? 'text-rose-400 font-bold' : 'text-sky-300'}>
-                                  {cov.officeCount}
-                                  {cov.officePartialOnly ? ' (5hr)' : ''}
+                                  min {cov.officeMinHourly}/hr
                                 </span>
                               </div>
                               <div className="flex justify-between">
                                 <span className="text-slate-400">Port Hedland:</span>
                                 <span className={cov.portHedlandBreach ? 'text-rose-400 font-bold' : 'text-indigo-300'}>
-                                  {cov.portHedlandCount}
+                                  min {cov.portHedlandMinHourly}/hr
                                 </span>
                               </div>
+                              {cov.breachDetails && cov.breachDetails.length > 0 && (
+                                <div className="pt-1 text-[10px] font-sans font-semibold text-rose-300 leading-tight">
+                                  {cov.breachDetails.join(' • ')}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
@@ -2818,6 +3133,7 @@
                   if (st === 'RDO') {
                     rdoDays++;
                   } else if (sp && sp.enabled) {
+                    shiftsWorked++;
                     if (sp.remainderStatus === 'On Road') onRoadDays++;
                   } else if (isWorkingStatusString(st) && st !== 'On Road') {
                     shiftsWorked++;
@@ -3053,12 +3369,19 @@
                                 {!record?.isWorkday ? (
                                   <span className="text-[11px] text-slate-500 font-semibold">Non-Workday</span>
                                 ) : record.hasBreach ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-500 text-white">
-                                    UNDER MIN
-                                  </span>
+                                  <div>
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black bg-rose-500 text-white">
+                                      HOURLY GAP
+                                    </span>
+                                    {record.breachDetails && record.breachDetails.length > 0 && (
+                                      <div className="mt-1 text-[10px] text-rose-300 leading-tight">
+                                        {record.breachDetails.join(' • ')}
+                                      </div>
+                                    )}
+                                  </div>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
-                                    OK (WH:{record.warehouseCount} PER:{record.officeCount} PHE:{record.portHedlandCount})
+                                    OK/hr (WH:{record.warehouseMinHourly ?? record.warehouseCount} PER:{record.officeMinHourly ?? record.officeCount} PHE:{record.portHedlandMinHourly ?? record.portHedlandCount})
                                   </span>
                                 )}
                                 <div className="mt-1 text-[10px] text-slate-400">
@@ -3639,64 +3962,148 @@
                     </div>
                   </form>
 
-                  {/* Minimum Daily Coverage Thresholds */}
+                  {/* Minimum Hourly Coverage Thresholds */}
                   <div className="bg-[#1E293B] border border-slate-700/80 rounded-xl p-4 space-y-4">
-                    <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
-                      Minimum Daily Coverage Thresholds
-                    </h2>
-                    <div className="grid grid-cols-3 gap-2.5">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-400 mb-1">Min WH (PER)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={10}
-                          value={minRules.minWarehouse}
-                          onChange={(e) =>
-                            setMinRules({
-                              ...minRules,
-                              minWarehouse: Math.max(0, parseInt(e.target.value || '0', 10)),
-                            })
-                          }
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-white"
-                        />
+                    <div>
+                      <h2 className="text-sm font-extrabold uppercase tracking-wider text-white">
+                        Minimum Hourly Coverage Rules
+                      </h2>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Enforced for <strong>every work hour</strong> (checked in 30-min intervals across each branch&apos;s operating window).
+                      </p>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-emerald-300">Warehouse (PER)</span>
+                          <span className="text-[10px] font-mono text-slate-400">Min staff / work hour</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Min Staff</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={minRules.minWarehouse}
+                              onChange={(e) =>
+                                setMinRules({
+                                  ...minRules,
+                                  minWarehouse: Math.max(0, parseInt(e.target.value || '0', 10)),
+                                })
+                              }
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Open</label>
+                            <input
+                              type="time"
+                              value={minRules.warehouseStart || '07:00'}
+                              onChange={(e) => setMinRules({ ...minRules, warehouseStart: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Close</label>
+                            <input
+                              type="time"
+                              value={minRules.warehouseEnd || '15:00'}
+                              onChange={(e) => setMinRules({ ...minRules, warehouseEnd: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                            />
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-400 mb-1">Min Office (PER)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={10}
-                          value={minRules.minOffice}
-                          onChange={(e) =>
-                            setMinRules({
-                              ...minRules,
-                              minOffice: Math.max(0, parseInt(e.target.value || '0', 10)),
-                            })
-                          }
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-white"
-                        />
+
+                      <div className="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-sky-300">Office (PER)</span>
+                          <span className="text-[10px] font-mono text-slate-400">Min staff / work hour</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Min Staff</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={minRules.minOffice}
+                              onChange={(e) =>
+                                setMinRules({
+                                  ...minRules,
+                                  minOffice: Math.max(0, parseInt(e.target.value || '0', 10)),
+                                })
+                              }
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Open</label>
+                            <input
+                              type="time"
+                              value={minRules.officeStart || '08:00'}
+                              onChange={(e) => setMinRules({ ...minRules, officeStart: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Close</label>
+                            <input
+                              type="time"
+                              value={minRules.officeEnd || '16:00'}
+                              onChange={(e) => setMinRules({ ...minRules, officeEnd: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                            />
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-400 mb-1">Min Port Hedland</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={10}
-                          value={minRules.minPortHedland}
-                          onChange={(e) =>
-                            setMinRules({
-                              ...minRules,
-                              minPortHedland: Math.max(0, parseInt(e.target.value || '0', 10)),
-                            })
-                          }
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-bold text-white"
-                        />
+
+                      <div className="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-indigo-300">Port Hedland (PHE)</span>
+                          <span className="text-[10px] font-mono text-slate-400">Min staff / work hour</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Min Staff</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={minRules.minPortHedland}
+                              onChange={(e) =>
+                                setMinRules({
+                                  ...minRules,
+                                  minPortHedland: Math.max(0, parseInt(e.target.value || '0', 10)),
+                                })
+                              }
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Open</label>
+                            <input
+                              type="time"
+                              value={minRules.pheStart || '08:00'}
+                              onChange={(e) => setMinRules({ ...minRules, pheStart: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-400 mb-0.5">Close</label>
+                            <input
+                              type="time"
+                              value={minRules.pheEnd || '16:00'}
+                              onChange={(e) => setMinRules({ ...minRules, pheEnd: e.target.value })}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-mono text-white"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Staff on <strong>RDO</strong>, <strong>On Road</strong>, <strong>Working From Home</strong>,{' '}
-                      <strong>Leave</strong>, or <strong>Sick</strong> do not count toward physical on-site branch minimums.
+                      Split shifts (e.g. Taylor&apos;s 08:00–10:00 Office / On Road) count toward on-site coverage <strong>only during their physical on-site hours</strong>. Staff on <strong>RDO</strong>, <strong>On Road</strong>, <strong>WFH</strong>, <strong>Leave</strong>, or <strong>Sick</strong> do not count.
                     </p>
                   </div>
                 </div>
@@ -4229,9 +4636,13 @@
                             {modalPreviewBreach.length > 1 ? 's' : ''})
                           </p>
                           <p className="mt-0.5 text-[11px] opacity-90">
-                            This change drops on-site coverage below minimum on:{' '}
-                            <strong>{modalPreviewBreach.map((b) => b.displayDate).join(', ')}</strong>. Managers will be
-                            flagged immediately.
+                            This change creates an hourly coverage gap on:{' '}
+                            <strong>
+                              {modalPreviewBreach
+                                .map((b) => `${b.displayDate}${b.breachDetails?.length ? ` (${b.breachDetails.join('; ')})` : ''}`)
+                                .join(', ')}
+                            </strong>
+                            . Managers will be flagged immediately.
                           </p>
                         </div>
                       </div>
@@ -4263,7 +4674,7 @@
     }
 
     function Root() {
-      const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem(AUTH_SESSION_KEY) === '1');
+      const [unlocked, setUnlocked] = useState(() => safeSessionGet(AUTH_SESSION_KEY) === '1');
 
       if (!unlocked) {
         return <PasswordGate onUnlock={() => setUnlocked(true)} />;
@@ -4272,7 +4683,7 @@
       return (
         <RosterApp
           onLock={() => {
-            sessionStorage.removeItem(AUTH_SESSION_KEY);
+            safeSessionRemove(AUTH_SESSION_KEY);
             setUnlocked(false);
           }}
         />
